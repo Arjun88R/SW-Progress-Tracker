@@ -1,0 +1,574 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sw-progress-tracker:schema:tracker-1.1.0",
+  "title": "Progress Tracker",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "project",
+    "nodes",
+    "edges",
+    "requirements",
+    "sources",
+    "milestones",
+    "layout"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "enum": [
+        "1.0.0",
+        "1.1.0"
+      ]
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "target",
+        "scope",
+        "lastMeaningfulUpdate"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "goal": {
+          "type": "string",
+          "minLength": 1,
+          "description": "One plain sentence shown at the top of the overview."
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lastMeaningfulUpdate": {
+          "$ref": "#/$defs/date"
+        }
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/edge"
+      }
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/requirement"
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "milestones": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/milestone"
+      }
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nodes"
+      ],
+      "properties": {
+        "nodes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x",
+              "y"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "stringArray": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "idArray": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/id"
+      },
+      "uniqueItems": true
+    },
+    "developmentStatus": {
+      "enum": [
+        "not started",
+        "in progress",
+        "partially implemented",
+        "implemented",
+        "blocked",
+        "needs revision"
+      ]
+    },
+    "verificationStatus": {
+      "enum": [
+        "not tested",
+        "partially tested",
+        "passed",
+        "failed",
+        "requires retesting"
+      ]
+    },
+    "requirementStatus": {
+      "enum": [
+        "TBD",
+        "proposed",
+        "awaiting confirmation",
+        "confirmed",
+        "needs revision"
+      ]
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "approvedBy",
+        "approvedOn"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not requested",
+            "pending",
+            "approved"
+          ]
+        },
+        "approvedBy": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "approvedOn": {
+          "$ref": "#/$defs/date"
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "responsibility",
+        "intendedBehavior",
+        "developmentStatus",
+        "verificationStatus",
+        "verificationScope",
+        "implementationSummary",
+        "knownGaps",
+        "linkedRequirementIds",
+        "sourceRefs",
+        "sourcePaths",
+        "nextAction",
+        "lastMeaningfulUpdate"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "responsibility": {
+          "type": "string",
+          "minLength": 1
+        },
+        "progress": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scope",
+            "milestoneIds"
+          ],
+          "properties": {
+            "scope": {
+              "enum": [
+                "v1",
+                "later",
+                "undecided"
+              ]
+            },
+            "milestoneIds": {
+              "$ref": "#/$defs/idArray"
+            }
+          }
+        },
+        "intendedBehavior": {
+          "type": "string",
+          "minLength": 1
+        },
+        "developmentStatus": {
+          "$ref": "#/$defs/developmentStatus"
+        },
+        "verificationStatus": {
+          "$ref": "#/$defs/verificationStatus"
+        },
+        "verificationScope": {
+          "type": "string"
+        },
+        "implementationSummary": {
+          "type": "string"
+        },
+        "knownGaps": {
+          "type": "string"
+        },
+        "linkedRequirementIds": {
+          "$ref": "#/$defs/idArray"
+        },
+        "sourceRefs": {
+          "$ref": "#/$defs/idArray"
+        },
+        "sourcePaths": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "nextAction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lastMeaningfulUpdate": {
+          "$ref": "#/$defs/date"
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "sourceId",
+        "destinationId",
+        "direction",
+        "purpose",
+        "interfaceType",
+        "dataDescription",
+        "linkedRequirementIds",
+        "developmentStatus",
+        "verificationStatus",
+        "verificationScope",
+        "implementationSummary",
+        "unresolved",
+        "sourceRefs",
+        "nextAction",
+        "lastMeaningfulUpdate"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "sourceId": {
+          "$ref": "#/$defs/id"
+        },
+        "destinationId": {
+          "$ref": "#/$defs/id"
+        },
+        "direction": {
+          "enum": [
+            "one-way",
+            "two-way"
+          ]
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1
+        },
+        "interfaceType": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dataDescription": {
+          "type": "string",
+          "minLength": 1
+        },
+        "linkedRequirementIds": {
+          "$ref": "#/$defs/idArray"
+        },
+        "developmentStatus": {
+          "$ref": "#/$defs/developmentStatus"
+        },
+        "verificationStatus": {
+          "$ref": "#/$defs/verificationStatus"
+        },
+        "verificationScope": {
+          "type": "string"
+        },
+        "implementationSummary": {
+          "type": "string"
+        },
+        "unresolved": {
+          "type": "string"
+        },
+        "sourceRefs": {
+          "$ref": "#/$defs/idArray"
+        },
+        "nextAction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lastMeaningfulUpdate": {
+          "$ref": "#/$defs/date"
+        }
+      }
+    },
+    "requirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "description",
+        "category",
+        "requirementStatus",
+        "value",
+        "units",
+        "sourceIds",
+        "affectedNodeIds",
+        "affectedEdgeIds",
+        "essential",
+        "unresolvedQuestion",
+        "nextAction",
+        "approval",
+        "lastMeaningfulUpdate"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "enum": [
+            "hardware",
+            "software",
+            "product",
+            "integration",
+            "test"
+          ]
+        },
+        "requirementStatus": {
+          "$ref": "#/$defs/requirementStatus"
+        },
+        "value": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "units": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sourceIds": {
+          "$ref": "#/$defs/idArray"
+        },
+        "affectedNodeIds": {
+          "$ref": "#/$defs/idArray"
+        },
+        "affectedEdgeIds": {
+          "$ref": "#/$defs/idArray"
+        },
+        "essential": {
+          "type": "boolean"
+        },
+        "unresolvedQuestion": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nextAction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approval": {
+          "$ref": "#/$defs/approval"
+        },
+        "lastMeaningfulUpdate": {
+          "$ref": "#/$defs/date"
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "path",
+        "revision",
+        "date",
+        "locator",
+        "evidenceSummary",
+        "approvalStatus",
+        "supersedesSourceId",
+        "currentTarget",
+        "lastReviewed"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "date": {
+          "$ref": "#/$defs/date"
+        },
+        "locator": {
+          "type": "string"
+        },
+        "evidenceSummary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approvalStatus": {
+          "enum": [
+            "approved",
+            "working",
+            "awaiting confirmation",
+            "historical",
+            "superseded"
+          ]
+        },
+        "supersedesSourceId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "currentTarget": {
+          "type": "boolean"
+        },
+        "lastReviewed": {
+          "$ref": "#/$defs/date"
+        }
+      }
+    },
+    "milestone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "associatedNodeIds",
+        "associatedEdgeIds",
+        "expectedOutcome",
+        "completionState",
+        "verificationStatus",
+        "verificationScope",
+        "result",
+        "evidenceRefs",
+        "hardwareConfiguration",
+        "lastMeaningfulUpdate"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "associatedNodeIds": {
+          "$ref": "#/$defs/idArray"
+        },
+        "associatedEdgeIds": {
+          "$ref": "#/$defs/idArray"
+        },
+        "expectedOutcome": {
+          "type": "string",
+          "minLength": 1
+        },
+        "completionState": {
+          "enum": [
+            "not started",
+            "in progress",
+            "complete",
+            "blocked"
+          ]
+        },
+        "verificationStatus": {
+          "$ref": "#/$defs/verificationStatus"
+        },
+        "verificationScope": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string"
+        },
+        "evidenceRefs": {
+          "$ref": "#/$defs/stringArray"
+        },
+        "hardwareConfiguration": {
+          "type": "string"
+        },
+        "lastMeaningfulUpdate": {
+          "$ref": "#/$defs/date"
+        }
+      }
+    }
+  }
+}

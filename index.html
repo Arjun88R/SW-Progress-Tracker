@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Progress Tracker</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="brand">
+        <p class="eyebrow" id="project-name"></p>
+        <h1>Firmware progress</h1>
+      </div>
+      <div id="overall-progress" class="overall-progress" aria-live="polite"></div>
+      <div class="toolbar" aria-label="Tracker actions">
+        <span id="save-state" class="save-state" role="status">Loading…</span>
+        <details class="tools-menu">
+          <summary>Edit diagram</summary>
+          <div class="menu-items">
+            <button id="add-node" type="button">Add block</button>
+            <button id="add-edge" type="button">Add connection</button>
+            <button id="add-requirement" type="button">Add requirement</button>
+            <button id="validate" type="button">Check tracker data</button>
+          </div>
+        </details>
+        <button id="reload" type="button">Refresh</button>
+        <button id="save" class="primary" type="button" disabled title="Save (Ctrl+S)">Save</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="graph-panel" aria-labelledby="graph-title">
+        <div class="panel-heading">
+          <h2 id="graph-title">System diagram</h2>
+          <div class="legend" aria-label="Legend">
+            <span><i class="swatch tone-passed"></i>Done</span>
+            <span><i class="swatch tone-partial"></i>In progress</span>
+            <span><i class="swatch tone-idle"></i>Not started</span>
+            <span><i class="swatch tone-blocked"></i>Blocked / needs rework</span>
+            <span><i class="flag">⚑</i>Open decision</span>
+            <span><i class="swatch dashed"></i>Outside V1</span>
+          </div>
+          <div class="graph-controls" role="group" aria-label="Zoom">
+            <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+            <button id="fit-graph" type="button" title="Fit diagram to panel">Fit</button>
+            <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+            <button id="actual-size" type="button" title="Show at full size">100%</button>
+          </div>
+        </div>
+        <div id="notice" class="notice" hidden></div>
+        <div class="graph-scroll">
+          <svg id="graph" role="group" aria-label="Interactive firmware architecture graph" width="1660" height="900" viewBox="0 0 1660 900"></svg>
+        </div>
+        <p class="graph-hint">Click a block or arrow for details · drag blocks to rearrange · drag the background to pan · Ctrl + scroll to zoom · Esc returns to the overview</p>
+      </section>
+
+      <aside class="detail-panel" aria-labelledby="detail-title">
+        <div id="detail"></div>
+      </aside>
+    </main>
+
+    <dialog id="checkpoint-dialog" aria-labelledby="checkpoint-title" aria-describedby="checkpoint-description">
+      <form id="checkpoint-form">
+        <h2 id="checkpoint-title">Complete checkpoint</h2>
+        <p id="checkpoint-description"></p>
+        <p id="checkpoint-shared" class="muted"></p>
+        <div class="field">
+          <label for="checkpoint-scope">What was checked?</label>
+          <textarea id="checkpoint-scope" name="verificationScope" required></textarea>
+          <small>Keep laptop tests, board tests, and full-system tests separate.</small>
+        </div>
+        <div class="field">
+          <label for="checkpoint-result">What happened?</label>
+          <textarea id="checkpoint-result" name="result" required placeholder="Describe the result you observed."></textarea>
+        </div>
+        <div class="field">
+          <label for="checkpoint-evidence">Evidence references (one per line)</label>
+          <textarea id="checkpoint-evidence" name="evidenceRefs" required placeholder="A test log, document path, or link supporting this result."></textarea>
+          <small>Check that these references support this result. Previous evidence is kept.</small>
+        </div>
+        <details>
+          <summary>Hardware or test setup</summary>
+          <div class="field">
+            <label for="checkpoint-hardware">Board, software version, or test setup</label>
+            <textarea id="checkpoint-hardware" name="hardwareConfiguration"></textarea>
+          </div>
+        </details>
+        <p id="checkpoint-error" class="checkpoint-error" role="alert" hidden></p>
+        <p class="muted">Marking complete records that this checkpoint's checks passed. Percentages update immediately; use Save to keep the change.</p>
+        <div class="form-actions">
+          <button id="checkpoint-cancel" type="button">Cancel</button>
+          <button type="submit" class="primary">Mark complete and passed</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

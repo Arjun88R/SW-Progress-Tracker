@@ -1,0 +1,448 @@
+{
+  "schemaVersion": "1.1.0",
+  "project": {
+    "name": "Example Smart Lamp",
+    "goal": "Build a lamp that turns on and off from a button or a phone app.",
+    "target": "Any microcontroller board",
+    "scope": "Version 1: On/Off only. Cloud sync is later work.",
+    "lastMeaningfulUpdate": "2026-11-30"
+  },
+  "nodes": [
+    {
+      "id": "radio-link",
+      "name": "Radio Link",
+      "responsibility": "Receives On/Off messages from the phone app.",
+      "intendedBehavior": "Radio Link does its one job and reports problems instead of guessing.",
+      "developmentStatus": "not started",
+      "verificationStatus": "not tested",
+      "verificationScope": "",
+      "implementationSummary": "",
+      "knownGaps": "",
+      "linkedRequirementIds": [
+        "req-onoff"
+      ],
+      "sourceRefs": [
+        "source-spec"
+      ],
+      "sourcePaths": [],
+      "nextAction": "Plan the first checkpoint.",
+      "lastMeaningfulUpdate": "2026-11-30",
+      "progress": {
+        "scope": "v1",
+        "milestoneIds": [
+          "milestone-radio-build"
+        ]
+      }
+    },
+    {
+      "id": "command-parser",
+      "name": "Command Parser",
+      "responsibility": "Turns incoming messages into typed commands.",
+      "intendedBehavior": "Command Parser does its one job and reports problems instead of guessing.",
+      "developmentStatus": "implemented",
+      "verificationStatus": "partially tested",
+      "verificationScope": "Laptop unit tests only.",
+      "implementationSummary": "Parses ON, OFF and STATUS.",
+      "knownGaps": "",
+      "linkedRequirementIds": [
+        "req-onoff"
+      ],
+      "sourceRefs": [
+        "source-spec"
+      ],
+      "sourcePaths": [
+        "src/command_parser.c"
+      ],
+      "nextAction": "Plan the first checkpoint.",
+      "lastMeaningfulUpdate": "2026-11-30",
+      "progress": {
+        "scope": "v1",
+        "milestoneIds": [
+          "milestone-parser-host",
+          "milestone-core-slice"
+        ]
+      }
+    },
+    {
+      "id": "controller",
+      "name": "Controller",
+      "responsibility": "Decides the lamp state and keeps requested and reported state apart.",
+      "intendedBehavior": "Controller does its one job and reports problems instead of guessing.",
+      "developmentStatus": "not started",
+      "verificationStatus": "not tested",
+      "verificationScope": "",
+      "implementationSummary": "",
+      "knownGaps": "",
+      "linkedRequirementIds": [
+        "req-onoff"
+      ],
+      "sourceRefs": [
+        "source-spec"
+      ],
+      "sourcePaths": [],
+      "nextAction": "Plan the first checkpoint.",
+      "lastMeaningfulUpdate": "2026-11-30",
+      "progress": {
+        "scope": "v1",
+        "milestoneIds": [
+          "milestone-core-slice"
+        ]
+      }
+    },
+    {
+      "id": "lamp-driver",
+      "name": "Lamp Driver",
+      "responsibility": "Switches the lamp output pin.",
+      "intendedBehavior": "Lamp Driver does its one job and reports problems instead of guessing.",
+      "developmentStatus": "not started",
+      "verificationStatus": "not tested",
+      "verificationScope": "",
+      "implementationSummary": "",
+      "knownGaps": "",
+      "linkedRequirementIds": [
+        "req-output-pin"
+      ],
+      "sourceRefs": [
+        "source-spec",
+        "source-pin-sheet"
+      ],
+      "sourcePaths": [],
+      "nextAction": "Plan the first checkpoint.",
+      "lastMeaningfulUpdate": "2026-11-30",
+      "progress": {
+        "scope": "v1",
+        "milestoneIds": [
+          "milestone-core-slice",
+          "milestone-output-board"
+        ]
+      }
+    },
+    {
+      "id": "button-input",
+      "name": "Button Input",
+      "responsibility": "Reads the local button and sends a toggle request.",
+      "intendedBehavior": "Button Input does its one job and reports problems instead of guessing.",
+      "developmentStatus": "not started",
+      "verificationStatus": "not tested",
+      "verificationScope": "",
+      "implementationSummary": "",
+      "knownGaps": "",
+      "linkedRequirementIds": [],
+      "sourceRefs": [
+        "source-spec"
+      ],
+      "sourcePaths": [],
+      "nextAction": "Plan the first checkpoint.",
+      "lastMeaningfulUpdate": "2026-11-30",
+      "progress": {
+        "scope": "undecided",
+        "milestoneIds": []
+      }
+    },
+    {
+      "id": "cloud-sync",
+      "name": "Cloud Sync",
+      "responsibility": "Reports lamp state to a web dashboard.",
+      "intendedBehavior": "Cloud Sync does its one job and reports problems instead of guessing.",
+      "developmentStatus": "not started",
+      "verificationStatus": "not tested",
+      "verificationScope": "",
+      "implementationSummary": "",
+      "knownGaps": "",
+      "linkedRequirementIds": [],
+      "sourceRefs": [
+        "source-spec"
+      ],
+      "sourcePaths": [],
+      "nextAction": "Plan the first checkpoint.",
+      "lastMeaningfulUpdate": "2026-11-30",
+      "progress": {
+        "scope": "later",
+        "milestoneIds": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "radio-to-parser",
+      "sourceId": "radio-link",
+      "destinationId": "command-parser",
+      "direction": "one-way",
+      "purpose": "Pass received messages for checking.",
+      "interfaceType": "TBD",
+      "dataDescription": "TBD",
+      "linkedRequirementIds": [],
+      "developmentStatus": "not started",
+      "verificationStatus": "not tested",
+      "verificationScope": "",
+      "implementationSummary": "",
+      "unresolved": "",
+      "sourceRefs": [
+        "source-spec"
+      ],
+      "nextAction": "Define the interface.",
+      "lastMeaningfulUpdate": "2026-11-30"
+    },
+    {
+      "id": "parser-to-controller",
+      "sourceId": "command-parser",
+      "destinationId": "controller",
+      "direction": "one-way",
+      "purpose": "Send typed commands.",
+      "interfaceType": "TBD",
+      "dataDescription": "TBD",
+      "linkedRequirementIds": [],
+      "developmentStatus": "not started",
+      "verificationStatus": "not tested",
+      "verificationScope": "",
+      "implementationSummary": "",
+      "unresolved": "",
+      "sourceRefs": [
+        "source-spec"
+      ],
+      "nextAction": "Define the interface.",
+      "lastMeaningfulUpdate": "2026-11-30"
+    },
+    {
+      "id": "controller-to-lamp",
+      "sourceId": "controller",
+      "destinationId": "lamp-driver",
+      "direction": "one-way",
+      "purpose": "Request the lamp output to change.",
+      "interfaceType": "TBD",
+      "dataDescription": "TBD",
+      "linkedRequirementIds": [
+        "req-output-pin"
+      ],
+      "developmentStatus": "not started",
+      "verificationStatus": "not tested",
+      "verificationScope": "",
+      "implementationSummary": "",
+      "unresolved": "",
+      "sourceRefs": [
+        "source-spec",
+        "source-pin-sheet"
+      ],
+      "nextAction": "Define the interface.",
+      "lastMeaningfulUpdate": "2026-11-30"
+    },
+    {
+      "id": "button-to-controller",
+      "sourceId": "button-input",
+      "destinationId": "controller",
+      "direction": "one-way",
+      "purpose": "Send local toggle requests.",
+      "interfaceType": "TBD",
+      "dataDescription": "TBD",
+      "linkedRequirementIds": [],
+      "developmentStatus": "not started",
+      "verificationStatus": "not tested",
+      "verificationScope": "",
+      "implementationSummary": "",
+      "unresolved": "",
+      "sourceRefs": [
+        "source-spec"
+      ],
+      "nextAction": "Define the interface.",
+      "lastMeaningfulUpdate": "2026-11-30"
+    },
+    {
+      "id": "controller-to-cloud",
+      "sourceId": "controller",
+      "destinationId": "cloud-sync",
+      "direction": "one-way",
+      "purpose": "Publish state changes.",
+      "interfaceType": "TBD",
+      "dataDescription": "TBD",
+      "linkedRequirementIds": [],
+      "developmentStatus": "not started",
+      "verificationStatus": "not tested",
+      "verificationScope": "",
+      "implementationSummary": "",
+      "unresolved": "",
+      "sourceRefs": [
+        "source-spec"
+      ],
+      "nextAction": "Define the interface.",
+      "lastMeaningfulUpdate": "2026-11-30"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "req-onoff",
+      "description": "Version 1 supports ON, OFF and STATUS only.",
+      "category": "product",
+      "requirementStatus": "confirmed",
+      "value": "On/Off only",
+      "units": null,
+      "sourceIds": [
+        "source-spec"
+      ],
+      "affectedNodeIds": [
+        "radio-link",
+        "command-parser",
+        "controller"
+      ],
+      "affectedEdgeIds": [],
+      "essential": true,
+      "unresolvedQuestion": null,
+      "nextAction": "None.",
+      "approval": {
+        "status": "approved",
+        "approvedBy": "Example product owner",
+        "approvedOn": "2026-11-30"
+      },
+      "lastMeaningfulUpdate": "2026-11-30"
+    },
+    {
+      "id": "req-output-pin",
+      "description": "Choose and approve the lamp output pin and its polarity.",
+      "category": "hardware",
+      "requirementStatus": "awaiting confirmation",
+      "value": null,
+      "units": null,
+      "sourceIds": [
+        "source-pin-sheet"
+      ],
+      "affectedNodeIds": [
+        "lamp-driver"
+      ],
+      "affectedEdgeIds": [
+        "controller-to-lamp"
+      ],
+      "essential": true,
+      "unresolvedQuestion": "Which pin drives the lamp, and is it active high?",
+      "nextAction": "Hardware owner approves the pin sheet.",
+      "approval": {
+        "status": "pending",
+        "approvedBy": null,
+        "approvedOn": null
+      },
+      "lastMeaningfulUpdate": "2026-11-30"
+    }
+  ],
+  "sources": [
+    {
+      "id": "source-spec",
+      "path": "docs/spec.md",
+      "revision": "Example",
+      "date": "2026-11-30",
+      "locator": "Whole document",
+      "evidenceSummary": "Example product specification.",
+      "approvalStatus": "approved",
+      "supersedesSourceId": null,
+      "currentTarget": true,
+      "lastReviewed": "2026-11-30"
+    },
+    {
+      "id": "source-pin-sheet",
+      "path": "docs/pins.xlsx",
+      "revision": "Draft",
+      "date": "2026-11-30",
+      "locator": "Sheet 1",
+      "evidenceSummary": "Draft pin assignments, not yet approved.",
+      "approvalStatus": "awaiting confirmation",
+      "supersedesSourceId": null,
+      "currentTarget": true,
+      "lastReviewed": "2026-11-30"
+    }
+  ],
+  "milestones": [
+    {
+      "id": "milestone-parser-host",
+      "name": "Command Parser tested on the laptop",
+      "associatedNodeIds": [
+        "command-parser"
+      ],
+      "associatedEdgeIds": [],
+      "expectedOutcome": "Command Parser tested on the laptop.",
+      "completionState": "complete",
+      "verificationStatus": "passed",
+      "verificationScope": "Laptop unit tests.",
+      "result": "All parser tests passed.",
+      "evidenceRefs": [
+        "tests/test_command_parser.c"
+      ],
+      "hardwareConfiguration": "Laptop only; no hardware.",
+      "lastMeaningfulUpdate": "2026-11-30"
+    },
+    {
+      "id": "milestone-core-slice",
+      "name": "Command reaches the lamp driver",
+      "associatedNodeIds": [
+        "command-parser",
+        "controller",
+        "lamp-driver"
+      ],
+      "associatedEdgeIds": [],
+      "expectedOutcome": "Command reaches the lamp driver.",
+      "completionState": "not started",
+      "verificationStatus": "not tested",
+      "verificationScope": "",
+      "result": "",
+      "evidenceRefs": [],
+      "hardwareConfiguration": "",
+      "lastMeaningfulUpdate": "2026-11-30"
+    },
+    {
+      "id": "milestone-output-board",
+      "name": "Lamp switches on the real board",
+      "associatedNodeIds": [
+        "lamp-driver"
+      ],
+      "associatedEdgeIds": [],
+      "expectedOutcome": "Lamp switches on the real board.",
+      "completionState": "not started",
+      "verificationStatus": "not tested",
+      "verificationScope": "",
+      "result": "",
+      "evidenceRefs": [],
+      "hardwareConfiguration": "",
+      "lastMeaningfulUpdate": "2026-11-30"
+    },
+    {
+      "id": "milestone-radio-build",
+      "name": "Radio firmware builds",
+      "associatedNodeIds": [
+        "radio-link"
+      ],
+      "associatedEdgeIds": [],
+      "expectedOutcome": "Radio firmware builds.",
+      "completionState": "not started",
+      "verificationStatus": "not tested",
+      "verificationScope": "",
+      "result": "",
+      "evidenceRefs": [],
+      "hardwareConfiguration": "",
+      "lastMeaningfulUpdate": "2026-11-30"
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "radio-link": {
+        "x": 40,
+        "y": 40
+      },
+      "command-parser": {
+        "x": 300,
+        "y": 40
+      },
+      "controller": {
+        "x": 300,
+        "y": 250
+      },
+      "lamp-driver": {
+        "x": 560,
+        "y": 250
+      },
+      "button-input": {
+        "x": 40,
+        "y": 250
+      },
+      "cloud-sync": {
+        "x": 560,
+        "y": 40
+      }
+    }
+  }
+}

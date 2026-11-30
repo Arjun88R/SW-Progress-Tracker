@@ -1,0 +1,20 @@
+{
+  "name": "sw-progress-tracker",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Local web app that shows a project's architecture, requirements and checkpoint progress from one JSON file",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Arjun88R/SW-Progress-Tracker.git"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "demo": "node server.mjs --data examples/tracker.json",
+    "validate": "node validate.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

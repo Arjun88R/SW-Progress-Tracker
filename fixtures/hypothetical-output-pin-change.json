@@ -1,0 +1,34 @@
+{
+  "id": "hypothetical-output-pin-change",
+  "fixtureOnly": true,
+  "description": "Synthetic demonstration: the lamp output pin changes after the output was already tested on hardware. This is not a project hardware fact and must never be merged into canonical tracker data.",
+  "syntheticPreconditions": [
+    {
+      "recordType": "node",
+      "id": "lamp-driver",
+      "values": {
+        "verificationStatus": "passed",
+        "verificationScope": "Synthetic prior hardware test of the output for fixture testing only."
+      }
+    },
+    {
+      "recordType": "edge",
+      "id": "controller-to-lamp",
+      "values": {
+        "verificationStatus": "passed",
+        "verificationScope": "Synthetic prior controller-to-output connection test for fixture testing only."
+      }
+    }
+  ],
+  "affectedRequirementIds": ["req-output-pin"],
+  "affectedNodeIds": ["lamp-driver"],
+  "affectedEdgeIds": ["controller-to-lamp"],
+  "unresolvedQuestion": "Synthetic scenario: confirm the revised output pin, polarity, schematic revision, and owner approval.",
+  "nextAction": "Synthetic scenario: review provenance, update the approved mapping, and repeat the output hardware test.",
+  "expected": {
+    "requirementStatus": "needs revision",
+    "nodeVerificationStatus": "requires retesting",
+    "edgeVerificationStatus": "requires retesting",
+    "priorEvidenceRetained": true
+  }
+}
