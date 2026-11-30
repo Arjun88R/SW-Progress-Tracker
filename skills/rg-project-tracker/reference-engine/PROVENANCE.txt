@@ -1,0 +1,1 @@
+Internal reference copy from Arjun88R/SW-Progress-Tracker v1.1.0, commit 0123b4b2f1af37dd4df98541b1588fe7e505773a. Do not redistribute without permission.

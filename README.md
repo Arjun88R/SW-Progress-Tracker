@@ -147,3 +147,7 @@ checkpoints. It does not prove a source document is correct.
   else can also be edited in the UI.
 - It does not read Excel files, watch other folders, or show code or Git history.
 - Validation checks structure and evidence links, not electrical correctness.
+
+## Optional hosted edition
+
+The separate [hosted edition](hosted/README.md) provides a Dockerized, Cloudflare Access-protected, multi-user GitHub-backed tracker. The original local workflow above is unchanged. See the [tracker maintenance skill](skills/rg-project-tracker/SKILL.md) for evidence-based diagram updates and hosted deployment maintenance.

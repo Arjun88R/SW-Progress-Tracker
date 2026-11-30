@@ -1,0 +1,23 @@
+services:
+  dashboard:
+    image: rg-project-tracker:local
+    build: .
+    restart: unless-stopped
+    user: "1000:1000"
+    env_file: .env
+    environment:
+      TRACKER_BIND: "0.0.0.0"
+    ports:
+      - "127.0.0.1:14920:14920"
+    volumes:
+      - ${TRACKER_DATA_DIR:-./data}:/data
+      - ${TRACKER_KEY_FILE:-./secrets/profile-key}:/run/secrets/profile-key:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:14920/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

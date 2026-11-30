@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RG Project Tracker</title>
+<link rel="stylesheet" href="/styles.css">
+<style>
+:root { --accent:#255fc4; --accent-text:#2354a1; --subtle:#eef4ff; }
+@media(prefers-color-scheme:dark){:root{--accent:#2863c9;--accent-text:#a9c7ff;--subtle:#1e2d46;}}
+body{min-width:0;font-size:16px;line-height:1.5}
+[hidden]{display:none!important}
+.site-header{background:#12243d;color:#fff;border-bottom:3px solid #4885e7}
+.header-inner{max-width:1240px;margin:auto;padding:16px 32px;display:flex;align-items:center;gap:16px}
+.logo{width:46px;height:46px;display:grid;place-items:center;background:#2c62b8;border:1px solid #6d9ce4;border-radius:11px;color:white;font-weight:800;font-size:20px;letter-spacing:-1px;flex-shrink:0}
+.brand-name{font-size:19px;font-weight:750;letter-spacing:-.3px}
+.brand-subtitle{font-size:12px;color:#c3d2e8;letter-spacing:.08em;text-transform:uppercase}
+.header-note{margin-left:auto;font-size:13px;color:#d3e0f2;display:flex;align-items:center;gap:8px}
+.header-note svg{width:18px;height:18px}
+main{max-width:1240px;margin:0 auto;padding:34px 32px 40px}
+.intro{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:26px}
+h1{font-size:32px;letter-spacing:-.9px;line-height:1.2;white-space:normal}
+h2{font-size:19px;letter-spacing:-.25px}
+p{margin:8px 0;color:var(--muted)}
+.intro p{font-size:15px}
+.account{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;max-width:370px;min-width:0}
+.account-label{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+#identity{font-size:14px;color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+#status{margin:0 0 16px;font-size:14px;color:var(--muted);min-height:21px;white-space:pre-wrap}
+#status.error{color:var(--blocked);padding:12px 14px;border:1px solid var(--blocked);border-radius:8px;background:var(--panel)}
+.layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
+.side{display:grid;gap:20px;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;min-width:0}
+.panel-head{padding:19px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px}
+.panel-head p{font-size:13px;margin:3px 0 0}
+.panel-body{padding:22px}
+.section-icon{width:38px;height:38px;border-radius:10px;background:var(--subtle);color:var(--accent-text);display:grid;place-items:center;flex-shrink:0}
+.section-icon svg{width:22px;height:22px}
+.count{margin-left:auto;color:var(--muted);font-size:14px;font-weight:650}
+#projects{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.project-row{border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;gap:12px;padding:14px;min-width:0;background:var(--panel-2)}
+.project-row:hover{border-color:var(--brand)}
+.project-link{display:block;flex:1;min-width:0;text-decoration:none;color:var(--ink);overflow-wrap:anywhere}
+.project-link:hover .project-name{color:var(--accent-text);text-decoration:underline}
+.project-name{display:block;font-size:17px;font-weight:700}
+.project-meta{display:block;font-size:13px;color:var(--muted);margin-top:4px}
+.project-branch{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+.project-icon{width:36px;height:36px;border-radius:8px;background:var(--subtle);color:var(--accent-text);display:grid;place-items:center;flex-shrink:0}
+.project-icon svg{width:20px;height:20px}
+.remove{font-size:13px;padding:8px 10px;min-height:40px;flex-shrink:0}
+.remove:hover{color:var(--blocked);border-color:var(--blocked)}
+.empty{padding:42px 18px;text-align:center;border:1px dashed var(--line-strong);border-radius:10px}
+.empty .section-icon{margin:0 auto 12px;width:48px;height:48px}
+.empty strong{font-size:17px}
+.empty p{font-size:14px;max-width:320px;margin:8px auto}
+.note{margin-top:18px;padding-top:15px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+label{display:block;font-size:14px;font-weight:650;margin:0 0 6px}
+input{display:block;width:100%;min-height:44px;border:1px solid var(--line-strong);border-radius:8px;background:var(--panel-2);padding:10px 12px;font-size:15px}
+input::placeholder{color:var(--muted);opacity:1}
+.field-row{margin-bottom:15px}
+.field-row small{display:block;color:var(--muted);font-size:12px;margin-top:5px}
+button{min-height:44px;font-weight:600;padding:9px 14px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:#194da5;border-color:#194da5}
+.full{width:100%;margin-top:8px}
+.buttons{display:flex;gap:10px;flex-wrap:wrap}
+.connection{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:14px;font-weight:650;margin:0 0 12px}
+.connection::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--idle);flex-shrink:0}
+.connection.connected{color:var(--pass)}.connection.connected::before{background:var(--pass)}
+.connection.warning{color:var(--warn-ink)}.connection.warning::before{background:var(--partial)}
+#renewal{font-size:13px;margin:0 0 14px}
+details{border-top:1px solid var(--line);margin-top:18px;padding-top:15px}
+details summary{font-size:14px;color:var(--accent-text)}
+details form{margin-top:15px}
+a{color:var(--accent-text)}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+footer{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--muted);padding-top:24px;flex-wrap:wrap}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.intro{flex-direction:column;gap:15px}.account{max-width:none;width:100%}.header-inner{padding:14px 20px}main{padding:24px 20px}.header-note{font-size:12px}}
+@media(max-width:480px){h1{font-size:27px}.header-note{display:none}.panel-head,.panel-body{padding:16px}.project-row{padding:11px;gap:8px}.project-icon{display:none}.project-name{font-size:16px}main{padding:22px 14px}.header-inner{padding:12px 14px}.brand-name{font-size:18px}}
+.repo-field{display:flex;gap:8px;align-items:stretch}.repo-field input{min-width:0;flex:1}.repo-field button{flex-shrink:0}
+#repo-picker{width:min(720px,calc(100% - 24px));max-height:85vh;max-height:85dvh;padding:0;border:1px solid var(--line-strong);border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:0 18px 60px #0005}
+#repo-picker::backdrop{background:#101a2c99}
+.picker-head{display:flex;align-items:center;gap:16px;padding:20px 22px;border-bottom:1px solid var(--line)}
+.picker-head>div{flex:1;min-width:0}.picker-body{padding:18px 22px}
+#repo-results{list-style:none;padding:0;margin:12px 0 0;max-height:45vh;max-height:45dvh;overflow:auto;display:grid;gap:6px}
+.repo-choice{display:flex;width:100%;text-align:left;align-items:center;gap:12px;background:var(--panel-2);padding:12px;min-height:52px}
+.repo-choice>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.repo-choice strong{display:block;font-size:15px}.repo-choice small{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.repo-visibility{color:var(--muted);font-size:12px;font-weight:600;flex-shrink:0}
+#repo-search-status{font-size:13px;min-height:20px}
+@media(max-width:480px){.picker-head,.picker-body{padding:14px}.repo-choice{padding:9px;gap:6px}}
+.panel-head{flex-wrap:wrap}#manual-options .field-row:first-child{margin-top:12px}#repo-search-status.error{color:var(--blocked);font-weight:600}
+#access-management{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.access-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.access-heading h3{margin:0;font-size:14px;letter-spacing:0;text-transform:none;color:var(--ink)}
+#refresh-access{font-size:13px;min-height:36px}
+#access-status,.access-hint{font-size:13px;color:var(--muted)}
+#account-list{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}
+.account-row{display:flex;align-items:center;gap:12px;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2)}
+.account-row>div{flex:1;min-width:0;overflow-wrap:anywhere}.account-row strong{display:block;font-size:15px}.account-row small{display:block;color:var(--muted);font-size:12px}
+.account-row a{font-size:13px;font-weight:600}
+.access-button{display:block;text-align:center;padding:11px 12px;border:1px solid var(--brand);border-radius:8px;text-decoration:none;font-weight:650}
+.access-button:hover{background:var(--subtle)}
+#owner-filter{width:100%;min-height:44px;border:1px solid var(--line-strong);border-radius:8px;background:var(--panel-2);padding:9px 12px}
+</style>
+</head>
+<body>
+<header class="site-header"><div class="header-inner">
+ <div class="logo" aria-hidden="true">RG</div>
+ <div><div class="brand-name">RG Project Tracker</div><div class="brand-subtitle">Resonance Group · Engineering</div></div>
+ <div class="header-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3l8 4v5c0 5-4 8-8 10-4-2-8-5-8-10V7l8-4z"/><path d="m8 12 3 3 5-6"/></svg>Protected workspace</div>
+</div></header>
+<main>
+ <div class="intro"><div><h1>Project workspace</h1><p>Manage your repositories and open live engineering dashboards.</p></div><div class="account"><div class="account-label">Signed in as</div><div id="identity">Loading account…</div></div></div>
+ <p id="status" role="status" aria-live="polite">Loading projects…</p>
+ <div class="layout">
+  <section class="panel" aria-labelledby="projects-title">
+   <div class="panel-head"><div class="section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><div><h2 id="projects-title">Your projects</h2><p>Open a dashboard to review progress and next steps.</p></div><span class="count" id="project-count"></span><button class="primary" id="browse-repos" type="button" hidden>+ Add project</button></div>
+   <div class="panel-body"><ul id="projects"></ul><div id="empty" class="empty" hidden><div class="section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7V5h6l2 2h10v13H3z"/><path d="M12 10v7m-3.5-3.5h7"/></svg></div><strong>No projects yet</strong><p>Add a GitHub repository to get started. Private repositories need a connected GitHub account.</p><button id="empty-add" class="primary" type="button">Add your first project</button></div><div class="note">Dashboards open in separate tabs and check for updates every 10 seconds.</div></div>
+  </section>
+  <div class="side">
+   <section class="panel" aria-labelledby="github-title"><div class="panel-head"><div class="section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 19c-4 1-4-2-6-2m13 5v-3.5c0-1-.3-1.5-.9-2 3-.3 6-1.5 6-7A5.5 5.5 0 0 0 19.5 5a5 5 0 0 0-.2-4S18 1 15 3a13 13 0 0 0-6 0C6 1 4.7 1 4.7 1a5 5 0 0 0-.2 4A5.5 5.5 0 0 0 3 9.5c0 5.5 3 6.7 6 7-.6.5-1 1.2-1 2V22"/></svg></div><div><h2 id="github-title">GitHub connection</h2><p>Manage your repository permissions.</p></div></div>
+    <div class="panel-body"><div id="connection" class="connection">Checking connection…</div><p id="renewal" hidden></p><div class="buttons"><button id="oauth" class="primary" hidden>Connect GitHub App</button><button id="disconnect" hidden>Disconnect</button></div><p id="connect-help">Connect once using your GitHub account, then grant access to your personal and organization repositories.</p>
+<div id="access-management" hidden>
+ <div class="access-heading"><h3>Repository access</h3><button id="refresh-access" type="button">Refresh</button></div>
+ <div id="access-status" role="status" aria-live="polite"></div><ul id="account-list"></ul>
+ <a class="access-button" id="manage-access" href="https://github.com/settings/installations" target="_blank" rel="noopener noreferrer">+ Connect account or organization</a>
+ <p class="access-hint">Choose an account and its repositories in the GitHub approval window. Return here when finished; access refreshes automatically.</p>
+</div><details><summary>Alternative: personal access token</summary><form id="token"><div class="field-row"><label for="pat">Fine-grained access token</label><input id="pat" type="password" autocomplete="off" required><small>Selected repositories; Contents read/write.</small></div><button>Connect token</button></form><p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create a token on GitHub</a></p></details></div>
+   </section>
+
+  </div>
+ </div>
+ <footer><span>Resonance Group · Project Tracker</span><span>GitHub-backed · Personal workspace</span></footer>
+</main>
+<dialog id="repo-picker" aria-labelledby="picker-title">
+ <div class="picker-head"><div><h2 id="picker-title">Browse GitHub repositories</h2><p>Select a repository to add its tracker to your workspace.</p></div><button id="picker-close" type="button">Close</button></div>
+ <div class="picker-body"><label for="repo-search">Search repositories</label><input id="repo-search" type="search" placeholder="Search by owner or repository name" autocomplete="off" autocapitalize="none" spellcheck="false"><div class="field-row" id="owner-filter-row" hidden><label for="owner-filter">Account / organization</label><select id="owner-filter"><option value="">All accounts</option></select></div><p id="repo-search-status" role="status" aria-live="polite"></p><ul id="repo-results"></ul><p id="repo-picker-help" hidden>Only repositories accessible to the connected GitHub App or token are listed. <a id="picker-install-link" href="https://github.com/settings/installations" target="_blank" rel="noopener noreferrer">Install or configure the tracker app on GitHub</a>, then reopen Add project to reload the list.</p><details id="manual-options"><summary>Advanced options / manual repository</summary><form id="manual-add"><div class="field-row"><label for="repo">Repository</label><input id="repo" placeholder="owner/repository" required></div><div class="field-row"><label for="branch">Branch (optional)</label><input id="branch" placeholder="Auto-detect"></div><div class="field-row"><label for="path">Tracker file path (optional)</label><input id="path" placeholder="docs/progress-dashboard/tracker.json"></div><button type="submit">Add repository</button></form></details></div>
+</dialog>
+<script type="module" src="/home.js"></script>
+</body></html>

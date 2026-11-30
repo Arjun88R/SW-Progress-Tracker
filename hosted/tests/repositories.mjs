@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const source=await readFile(new URL('../server.mjs',import.meta.url),'utf8');
+const fn=source.slice(source.indexOf('async function availableRepositories('),source.indexOf("const files={'index.html'"));
+const build=new Function('locked','profile','tokenFor','gh','err',fn+'; return availableRepositories;');
+const repo=n=>({full_name:'org/repo-'+n,default_branch:'main',private:true});
+let type='oauth',authorized=true,paths=[];
+const list=build(async(_,f)=>f(),async()=>({tokenType:type}),async()=>authorized?'fixture':'',async path=>{
+ paths.push(path);const u=new URL('https://example.invalid'+path);
+ if(u.pathname==='/user/installations')return {total_count:2,installations:[{id:101},{id:102}]};
+ if(u.pathname==='/user/installations/101/repositories')return {total_count:101,repositories:u.searchParams.get('page')==='1'?Array.from({length:100},(_,i)=>repo(i)):[repo(100)]};
+ if(u.pathname==='/user/installations/102/repositories')return {total_count:2,repositories:[repo(0),{full_name:'alice/public',default_branch:'dev',private:false}]};
+ if(u.pathname==='/user/repos')return [{full_name:'alice/personal',default_branch:'main',private:true}];
+ throw Error('Unexpected endpoint');
+},(status,message)=>Object.assign(Error(message),{status}));
+let result=await list('fixture-user');
+assert.equal(result.repositories.length,102);assert.equal(result.truncated,false);assert.equal(result.repositories.filter(r=>r.repo==='org/repo-0').length,1);
+assert.deepEqual(result.repositories.find(r=>r.repo==='alice/public'),{repo:'alice/public',branch:'dev',private:false,archived:false});
+assert.equal(paths.length,4);console.log('PASS installation scope, pagination, deduplication and metadata');
+type='pat';result=await list('fixture-user');assert.equal(result.repositories[0].repo,'alice/personal');console.log('PASS personal repository listing');
+authorized=false;await assert.rejects(list('fixture-user'),e=>e.status===401);console.log('PASS disconnected listing denied');

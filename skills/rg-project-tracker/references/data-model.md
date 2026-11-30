@@ -1,0 +1,58 @@
+# Tracker data model (v1.1.0)
+
+Authoritative definitions: reference-engine/schema/tracker.schema.json, reference-engine/lib/validation.mjs, reference-engine/lib/progress.mjs. The schema allows 1.0.0 and 1.1.0; use 1.1.0 for new data. JSON schema has additionalProperties:false on record types. Do not add custom percentage/status fields. IDs use ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$; arrays of IDs must be unique and resolve to the appropriate collection. Dates use YYYY-MM-DD or null where supported. Explicit empty strings/arrays and nulls are allowed only where the schema says so. Use actual dates. Never supply invented values just to satisfy the schema.
+
+## Top level
+
+schemaVersion, project, nodes, edges, requirements, sources, milestones, layout. project requires name, target, scope, lastMeaningfulUpdate; optional goal. layout.nodes maps each node ID to numeric x and y; no orphan positions. Do not manually store progress percent.
+
+## Nodes (diagram blocks)
+
+Required: id, name, responsibility, intendedBehavior, developmentStatus, verificationStatus, verificationScope, implementationSummary, knownGaps, linkedRequirementIds, sourceRefs, sourcePaths, nextAction, lastMeaningfulUpdate. Optional progress: {scope:"v1"|"later"|"undecided", milestoneIds:[...]}. Every referenced milestone must include this node in associatedNodeIds. Use clear short titles and specific responsibilities; describe actual implementation separately from intended behavior. A developed node needs implementationSummary; nontrivial verification states require verificationScope. sourceRefs resolve to sources; sourcePaths are repository paths or other meaningful references.
+
+Development statuses: not started, in progress, partially implemented, implemented, blocked, needs revision.
+Verification statuses: not tested, partially tested, passed, failed, requires retesting.
+No synonyms or custom casing.
+
+## Edges (connections)
+
+Required: id, sourceId, destinationId, direction (one-way or two-way), purpose, interfaceType (string/null), dataDescription, linkedRequirementIds, developmentStatus, verificationStatus, verificationScope, implementationSummary, unresolved, sourceRefs, nextAction, lastMeaningfulUpdate. Endpoint IDs must exist. Avoid self-edges unless justified. Describe actual data/control/physical interface or dependency, not arbitrary visual ordering. Link actual integration verification. Edges do not directly define progress percentages; milestones can associate edges and nodes.
+
+## Requirements and decisions
+
+Required: id, description, category (hardware/software/product/integration/test), requirementStatus (TBD/proposed/awaiting confirmation/confirmed/needs revision), value (string/number/boolean/null), units (string/null), sourceIds, affectedNodeIds, affectedEdgeIds, essential (boolean), unresolvedQuestion (string/null), nextAction, approval {status:"not requested"|"pending"|"approved",approvedBy:string|null,approvedOn:date|null}, lastMeaningfulUpdate.
+An essential unresolved requirement needs a concrete unresolvedQuestion. Confirmation requires an approved evidence source and deliberate approval metadata. Do not invent approval. Add reciprocal node/edge linkedRequirementIds. Revisit affected work if requirement changes: mark prior tests requires retesting, reopen affected milestones and retain evidence. The upstream impact module illustrates affected-node/edge invalidation; do not run synthetic fixtures on real project data.
+
+## Sources
+
+Required: id, path, revision (string/null), date, locator, evidenceSummary, approvalStatus (approved/working/awaiting confirmation/historical/superseded), supersedesSourceId (string/null), currentTarget (boolean), lastReviewed. Use precise file/URL, commit revision or document version and locator (section/line/issue). Record what source proves. Keep superseded historical sources and links; don't replace evidence silently. Do not include confidential credentials, unrestricted signed URLs, customer data or raw sensitive logs.
+
+## Milestones (checkpoints)
+
+Required: id, name, associatedNodeIds, associatedEdgeIds, expectedOutcome, completionState (not started/in progress/complete/blocked), verificationStatus (same as nodes), verificationScope, result, evidenceRefs (array of strings, not source IDs), hardwareConfiguration, lastMeaningfulUpdate.
+A milestone counts only when complete + passed + nonblank scope + nonblank evidence ref. Require a real result as well. Progress blocks reference milestone IDs in their progress.milestoneIds and milestones reference the corresponding node IDs. Shared checks count once overall. Keep historical evidence on retest. Record specific acceptance criteria before marking passed. Do not use a "passed" verification status for a mere attempted test.
+
+Example new milestone (illustrative, not real project evidence):
+```json
+{
+  "id": "routing-acceptance-test",
+  "name": "Routing acceptance test",
+  "associatedNodeIds": ["routing-engine"],
+  "associatedEdgeIds": [],
+  "expectedOutcome": "All defined routing fixtures pass connectivity and geometry checks.",
+  "completionState": "not started",
+  "verificationStatus": "not tested",
+  "verificationScope": "",
+  "result": "",
+  "evidenceRefs": [],
+  "hardwareConfiguration": "",
+  "lastMeaningfulUpdate": null
+}
+```
+Once actually tested, change completionState and verificationStatus to match real results. Specify exact fixture set, engine commit, measured outcome and reproducible log link. A passed simulator run is not hardware verification.
+
+## Diagram placement and UI
+
+Preserve human-adjusted positions. For new architecture blocks place near related interfaces with consistent alignment, adequate whitespace, readable labels, minimal crossings and clear left-to-right data/dependency flow. Inspect the resulting graph, use Fit/zoom, and move only necessary blocks. Stable IDs preserve existing selections and relationships. On deletion, first reconcile references from other records and remove its layout position. Avoid deleting history just to increase progress.
+
+Browser: click block/arrow for detail; drag blocks, pan, Fit/zoom; Edit diagram adds blocks/connections/requirements or checks data. Apply edits changes local copy, Save commits validated data; shared milestones count once. Tick checkpoint then enter verification scope/result/evidence. Unticking reopens without deleting old evidence. The hosted app uses GitHub SHA conflicts rather than blind writes. For routine agent updates edit JSON via GitHub instead of automating UI clicks.
