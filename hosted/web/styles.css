@@ -160,8 +160,8 @@ h3 { margin: 20px 0 8px; font-size: 13px; text-transform: uppercase; letter-spac
 .graph-controls button.active { background: color-mix(in srgb, var(--brand) 14%, var(--panel)); border-color: var(--brand); position: relative; }
 
 .notice { margin: 10px 14px 0; padding: 9px 11px; border: 1px solid color-mix(in srgb, var(--blocked) 35%, transparent); border-radius: 7px; background: color-mix(in srgb, var(--blocked) 9%, var(--panel)); color: var(--blocked); white-space: pre-wrap; }
-.graph-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; background-image: radial-gradient(circle at 1px 1px, var(--grid) 1px, transparent 1px); background-size: 22px 22px; }
-.graph-scroll.panning { cursor: grabbing; }
+.graph-scroll { touch-action: none; overscroll-behavior: contain; flex: 1 1 auto; min-height: 0; overflow: auto; background-image: radial-gradient(circle at 1px 1px, var(--grid) 1px, transparent 1px); background-size: 22px 22px; }
+.graph-scroll.panning, .graph-scroll.panning #graph, .graph-scroll.panning #graph * { cursor: grabbing; }
 .graph-hint { margin: 0; padding: 6px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; }
 #graph { display: block; margin: 0 auto; touch-action: none; cursor: grab; }
 

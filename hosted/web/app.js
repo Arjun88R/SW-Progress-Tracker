@@ -223,19 +223,21 @@ function sizeGraph() {
   document.querySelector("#actual-size").textContent = state.zoom === null || state.zoom === 1 ? "100%" : `${Math.round(state.scale * 100)}%`;
 }
 
-function setZoom(next, anchor) {
+function setZoom(next, anchor, previousAnchor = anchor) {
+  if (!state.data) return;
   const scroller = svg.parentElement;
-  const previous = state.scale;
-  const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next));
-  const rect = scroller.getBoundingClientRect();
-  const ax = anchor ? anchor.clientX - rect.left : scroller.clientWidth / 2;
-  const ay = anchor ? anchor.clientY - rect.top : scroller.clientHeight / 2;
-  const contentX = (scroller.scrollLeft + ax) / previous;
-  const contentY = (scroller.scrollTop + ay) / previous;
-  state.zoom = clamped;
+  const viewport = scroller.getBoundingClientRect();
+  const center = { clientX: viewport.left + scroller.clientWidth / 2, clientY: viewport.top + scroller.clientHeight / 2 };
+  const from = previousAnchor ?? center;
+  const to = anchor ?? center;
+  const before = svg.getBoundingClientRect();
+  const contentX = (from.clientX - before.left) / state.scale;
+  const contentY = (from.clientY - before.top) / state.scale;
+  state.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next));
   sizeGraph();
-  scroller.scrollLeft = contentX * state.scale - ax;
-  scroller.scrollTop = contentY * state.scale - ay;
+  const after = svg.getBoundingClientRect();
+  scroller.scrollLeft += after.left + contentX * state.scale - to.clientX;
+  scroller.scrollTop += after.top + contentY * state.scale - to.clientY;
 }
 
 function svgElement(name, attributes = {}) {
@@ -352,7 +354,7 @@ function renderGraph() {
     });
     const sourceName = recordById("nodes", edge.sourceId).name;
     const destinationName = recordById("nodes", edge.destinationId).name;
-    const hit = svgElement("path", { d: geometry.d, class: "graph-edge-hit", tabindex: "0", role: "button", "aria-label": `Connection from ${sourceName} to ${destinationName}` });
+    const hit = svgElement("path", { d: geometry.d, class: "graph-edge-hit", "data-edge-id": edge.id, tabindex: "0", role: "button", "aria-label": `Connection from ${sourceName} to ${destinationName}` });
     const tooltip = svgElement("title");
     tooltip.textContent = `${sourceName} ${edge.direction === "two-way" ? "⇄" : "→"} ${destinationName}\n${edge.purpose}`;
     hit.append(tooltip);
@@ -1118,10 +1120,112 @@ document.querySelector("#fit-graph").addEventListener("click", () => { state.zoo
 document.querySelector("#actual-size").addEventListener("click", () => setZoom(1));
 document.querySelector("#zoom-in").addEventListener("click", () => setZoom(state.scale * 1.2));
 document.querySelector("#zoom-out").addEventListener("click", () => setZoom(state.scale / 1.2));
-svg.parentElement.addEventListener("wheel", (event) => {
-  if (!event.ctrlKey && !event.metaKey) return;
+// Capture navigation gestures before node/edge editing handlers receive them.
+const graphScroller = svg.parentElement;
+const touches = new Map();
+let middlePan = null;
+let touchPan = null;
+let pinch = null;
+let lastTouchEnd = -Infinity;
+
+function touchGeometry() {
+  const [a, b] = [...touches.values()];
+  return {
+    distance: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+    center: { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 },
+  };
+}
+function panOrigin(point, extra = {}) {
+  return { x: point.clientX, y: point.clientY, left: graphScroller.scrollLeft, top: graphScroller.scrollTop, moved: false, ...extra };
+}
+function movePan(pan, point) {
+  const dx = point.clientX - pan.x, dy = point.clientY - pan.y;
+  if (!pan.moved && Math.hypot(dx, dy) < 4) return;
+  pan.moved = true;
+  graphScroller.classList.add("panning");
+  graphScroller.scrollLeft = pan.left - dx;
+  graphScroller.scrollTop = pan.top - dy;
+}
+function consume(event) {
+  if (event.cancelable) event.preventDefault();
+  event.stopPropagation();
+}
+graphScroller.addEventListener("pointerdown", event => {
+  if (event.pointerType === "touch") {
+    consume(event);
+    if (!state.data || middlePan || state.drag || state.pan) return;
+    touches.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
+    graphScroller.setPointerCapture(event.pointerId);
+    if (touches.size === 1) {
+      touchPan = panOrigin(event, { target: event.target, allowTap: true });
+    } else {
+      touchPan = null;
+      pinch = touchGeometry();
+      graphScroller.classList.add("panning");
+    }
+  } else if (event.button === 1) {
+    consume(event);
+    if (!state.data || touches.size || state.drag || state.pan || middlePan) return;
+    middlePan = panOrigin(event, { pointerId: event.pointerId });
+    graphScroller.setPointerCapture(event.pointerId);
+    graphScroller.classList.add("panning");
+  }
+}, true);
+graphScroller.addEventListener("pointermove", event => {
+  if (touches.has(event.pointerId)) {
+    consume(event);
+    touches.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
+    if (touches.size >= 2) {
+      const next = touchGeometry();
+      if (pinch) setZoom(state.scale * next.distance / pinch.distance, next.center, pinch.center);
+      pinch = next;
+    } else if (touchPan) movePan(touchPan, event);
+  } else if (middlePan?.pointerId === event.pointerId) {
+    consume(event);
+    movePan(middlePan, event);
+  }
+}, true);
+function finishNavigation(event) {
+  if (touches.has(event.pointerId)) {
+    consume(event);
+    const tap = touches.size === 1 && touchPan?.allowTap && !touchPan.moved && event.type === "pointerup";
+    const target = touchPan?.target;
+    touches.delete(event.pointerId);
+    lastTouchEnd = performance.now();
+    pinch = touches.size >= 2 ? touchGeometry() : null;
+    touchPan = touches.size === 1 ? panOrigin([...touches.values()][0], { allowTap: false }) : null;
+    if (!touches.size) graphScroller.classList.remove("panning");
+    if (tap) {
+      const node = target.closest?.("[data-node-id]");
+      const edge = target.closest?.("[data-edge-id]");
+      if (node) selectFresh({ type: "node", id: node.dataset.nodeId });
+      else if (edge) selectFresh({ type: "edge", id: edge.dataset.edgeId });
+      else if (state.selected) selectFresh(null);
+    }
+  } else if (middlePan?.pointerId === event.pointerId) {
+    consume(event);
+    middlePan = null;
+    graphScroller.classList.remove("panning");
+  }
+}
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  graphScroller.addEventListener(type, finishNavigation, true);
+}
+graphScroller.addEventListener("click", event => {
+  // Touch selection is handled above; suppress its compatibility click, not keyboard clicks.
+  if (event.detail && (event.pointerType === "touch" || (!event.pointerType && performance.now() - lastTouchEnd < 500))) consume(event);
+}, true);
+graphScroller.addEventListener("auxclick", event => {
+  if (event.button === 1) consume(event);
+}, true);
+graphScroller.addEventListener("mousedown", event => {
+  if (event.button === 1) consume(event);
+}, true);
+graphScroller.addEventListener("wheel", event => {
+  if (!state.data || !event.deltaY) return;
   event.preventDefault();
-  setZoom(state.scale * Math.exp(-event.deltaY * 0.0015), event);
+  const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? graphScroller.clientHeight : 1);
+  setZoom(state.scale * Math.exp(-delta * 0.0015), event);
 }, { passive: false });
 new ResizeObserver(() => sizeGraph()).observe(svg.parentElement);
 document.addEventListener("keydown", (event) => {
