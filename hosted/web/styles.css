@@ -166,6 +166,12 @@ h3 { margin: 20px 0 8px; font-size: 13px; text-transform: uppercase; letter-spac
 #graph { display: block; margin: 0 auto; touch-action: none; cursor: grab; }
 
 /* ---------- Graph: edges ---------- */
+.graph-group-box { fill: var(--panel-2); fill-opacity: .65; stroke: var(--edge); stroke-width: 1.2; }
+.graph-group-label { fill: var(--ink, currentColor); font-size: 17px; font-weight: 700; letter-spacing: .02em; }
+.graph-group-summary { fill: var(--muted); font-size: 14px; font-weight: 650; }
+.graph-group-track { fill: var(--line-strong); }
+.graph-group-fill { fill: var(--brand); }
+.block-group-detail { margin-top: .25rem; }
 .graph-edge { fill: none; stroke: var(--edge); stroke-width: 1.75; marker-end: url(#arrow); transition: opacity .15s; }
 .graph-edge.two-way { marker-start: url(#arrow); }
 .graph-edge.out-of-scope { stroke-dasharray: 6 5; }

@@ -56,3 +56,16 @@ Once actually tested, change completionState and verificationStatus to match rea
 Preserve human-adjusted positions. For new architecture blocks place near related interfaces with consistent alignment, adequate whitespace, readable labels, minimal crossings and clear left-to-right data/dependency flow. Inspect the resulting graph, use Fit/zoom, and move only necessary blocks. Stable IDs preserve existing selections and relationships. On deletion, first reconcile references from other records and remove its layout position. Avoid deleting history just to increase progress.
 
 Browser: click block/arrow for detail; drag blocks, pan, Fit/zoom; Edit diagram adds blocks/connections/requirements or checks data. Apply edits changes local copy, Save commits validated data; shared milestones count once. Tick checkpoint then enter verification scope/result/evidence. Unticking reopens without deleting old evidence. The hosted app uses GitHub SHA conflicts rather than blind writes. For routine agent updates edit JSON via GitHub instead of automating UI clicks.
+
+### Hosted diagram groups
+
+An optional `layout.groups` object holds labeled containers keyed by stable ID.
+Each group has a nonblank `label`, numeric `x` and `y` at or above zero,
+positive `width` and `height`, and a `nodeIds` array referring to existing
+blocks. Block coordinates stay absolute in `layout.nodes`. Assign a block
+to at most one group. Keep space around member blocks for the heading.
+Groups appear behind the cards and connectors. Use Edit Block to choose an
+existing group or create a new one. Group progress counts the union of
+explicit, evidence-backed checklist records for its members. A group with
+no checklist shows no percentage. Existing diagrams without groups behave
+as before. Nested diagrams are not part of this feature.

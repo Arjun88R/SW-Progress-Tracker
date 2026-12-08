@@ -52,6 +52,12 @@ function countCheckpoints(data, ids) {
   return { complete, total, percent, milestones: milestones.filter(Boolean) };
 }
 
+// Group presentation counts the union of explicit checkpoint IDs. It does not change V1 scoring.
+export function groupProgress(data, nodeIds) {
+  const members = new Set(nodeIds);
+  return countCheckpoints(data, data.nodes.filter((node) => members.has(node.id)).flatMap((node) => node.progress?.milestoneIds ?? []));
+}
+
 export function blockProgress(data, node) {
   const scope = node.progress?.scope ?? "undecided";
   const result = countCheckpoints(data, node.progress?.milestoneIds ?? []);

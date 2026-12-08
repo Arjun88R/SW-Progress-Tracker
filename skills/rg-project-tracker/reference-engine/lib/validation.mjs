@@ -293,6 +293,30 @@ export function validateTracker(data) {
     }
   }
 
+  const groups = data.layout?.groups;
+  if (groups !== undefined) {
+    if (!isObject(groups)) {
+      errors.push("layout.groups must be an object keyed by group id.");
+    } else {
+      const members = new Set();
+      for (const [id, group] of Object.entries(groups)) {
+        const label = `layout.groups['${id}']`;
+        if (!/^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/.test(id)) errors.push(`${label} needs a stable id.`);
+        if (!isObject(group)) { errors.push(`${label} must be an object.`); continue; }
+        if (typeof group.label !== "string" || !group.label.trim()) errors.push(`${label}.label is required.`);
+        if (![group.x, group.y, group.width, group.height, group.x + group.width, group.y + group.height].every(Number.isFinite)
+          || group.x < 0 || group.y < 0 || group.width <= 0 || group.height <= 0) {
+          errors.push(`${label} needs finite x/y and positive width/height.`);
+        }
+        validateReferences(group.nodeIds, nodeIds, `${label}.nodeIds`, errors);
+        for (const nodeId of asArray(group.nodeIds)) {
+          if (members.has(nodeId)) errors.push(`Block '${nodeId}' belongs to more than one diagram group.`);
+          members.add(nodeId);
+        }
+      }
+    }
+  }
+
   return { valid: errors.length === 0, errors, warnings };
 }
 

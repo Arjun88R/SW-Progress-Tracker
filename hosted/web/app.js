@@ -1,4 +1,4 @@
-import { blockProgress, overallProgress, progressLabel, checkpointComplete, completeCheckpoint, reopenCheckpoint, developmentLabel, verificationLabel } from "./lib/progress.mjs";
+import { blockProgress, groupProgress, overallProgress, progressLabel, checkpointComplete, completeCheckpoint, reopenCheckpoint, developmentLabel, verificationLabel } from "./lib/progress.mjs";
 
 const svg = document.querySelector("#graph");
 const detail = document.querySelector("#detail");
@@ -108,18 +108,78 @@ function plural(count, word) {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
+function groupEntries() {
+  return Object.entries(state.data?.layout?.groups ?? {});
+}
+
+function groupFor(nodeId) {
+  return groupEntries().find(([, group]) => group.nodeIds.includes(nodeId));
+}
+
+function groupedInformation(node) {
+  return groupEntries().length > 0 && !node.progress;
+}
+
+function groupOptions(nodeId) {
+  const current = groupFor(nodeId)?.[0] ?? "";
+  return groupEntries().map(([id, group]) => `<option value="${escapeHtml(id)}" ${id === current ? "selected" : ""}>${escapeHtml(group.label)}</option>`).join("");
+}
+
+function groupPosition(group, nodeId) {
+  const minX = group.x + 14, minY = group.y + 38;
+  const maxX = group.x + group.width - NODE_WIDTH - 14, maxY = group.y + group.height - NODE_HEIGHT - 14;
+  if (maxX < minX || maxY < minY) return null;
+  const occupants = group.nodeIds.filter((id) => id !== nodeId).map((id) => state.data.layout.nodes[id]);
+  for (let y = minY; y <= maxY; y += NODE_HEIGHT + 16) {
+    for (let x = minX; x <= maxX; x += NODE_WIDTH + 16) {
+      if (occupants.every((p) => Math.abs(p.x - x) >= NODE_WIDTH + 8 || Math.abs(p.y - y) >= NODE_HEIGHT + 8)) return { x, y };
+    }
+  }
+  return null;
+}
+
+function planGroupEdit(nodeId, requestedGroup, newLabel) {
+  const groups = state.data.layout.groups ?? {};
+  const current = groupFor(nodeId)?.[0] ?? "";
+  if (newLabel) {
+    let index = 1;
+    while (Object.hasOwn(groups, `group-${index}`)) index += 1;
+    const id = `group-${index}`;
+    const { width } = graphBounds();
+    const group = { label: newLabel, x: width + 14, y: 20, width: 466, height: 290, nodeIds: [nodeId] };
+    return { id, group, current, position: groupPosition(group, nodeId) };
+  }
+  if (requestedGroup === current) return null;
+  if (!requestedGroup) return { id: "", current };
+  if (!Object.hasOwn(groups, requestedGroup)) throw new Error("Choose an existing group.");
+  const position = groupPosition(groups[requestedGroup], nodeId);
+  if (!position) throw new Error("No free block position in that group. Choose another group or create a new one.");
+  return { id: requestedGroup, current, position };
+}
+
+function applyGroupEdit(nodeId, plan) {
+  if (!plan) return;
+  const groups = state.data.layout.groups ??= {};
+  if (plan.current) groups[plan.current].nodeIds = groups[plan.current].nodeIds.filter((id) => id !== nodeId);
+  if (plan.group) groups[plan.id] = plan.group;
+  else if (plan.id) groups[plan.id].nodeIds.push(nodeId);
+  if (plan.position) state.data.layout.nodes[nodeId] = plan.position;
+}
+
 function renderOverall() {
   if (!state.data) return;
   const progress = overallProgress(state.data);
-  const label = progress.percent === null ? "Plan needed" : `${progress.percent}%`;
+  const grouped = groupEntries().length > 0;
+  const label = progress.percent === null ? (grouped && !progress.total ? "None yet" : "Plan needed") : `${progress.percent}%`;
+  const heading = grouped ? "Tracked checklists" : "Overall project";
   const decisions = state.data.requirements.filter(requirementBlocks).length;
   const awaiting = state.data.sources.filter((source) => source.approvalStatus === "awaiting confirmation").length;
   const container = document.querySelector("#overall-progress");
   const wasOpen = container.querySelector(".popover")?.open;
   container.innerHTML = `
-    <div class="overall-top"><span class="overall-label">Overall project</span><strong>${label}</strong>
+    <div class="overall-top"><span class="overall-label">${heading}</span><strong>${label}</strong>
       <span class="progress-caption">${progress.complete} of ${progress.total} checkpoints · ${plural(progress.included.length, "block")}</span></div>
-    <progress class="${progress.percent === 100 ? "complete" : ""}" max="100" value="${progress.percent ?? 0}" aria-label="Overall project checkpoints completed" aria-valuetext="${label}; ${progress.complete} of ${progress.total} planned checkpoints complete"></progress>
+    <progress class="${progress.percent === 100 ? "complete" : ""}" max="100" value="${progress.percent ?? 0}" aria-label="${heading} checkpoints completed" aria-valuetext="${label}; ${progress.complete} of ${progress.total} planned checkpoints complete"></progress>
     <div class="chips">
       ${decisions ? `<button type="button" class="chip warn" data-open-section="decisions">⚑ ${plural(decisions, "open decision")}</button>` : ""}
       ${awaiting ? `<button type="button" class="chip" data-open-section="evidence">${awaiting} awaiting review</button>` : ""}
@@ -127,7 +187,7 @@ function renderOverall() {
         <p>A checkpoint counts only when it is finished and its recorded checks have passed. Each checkpoint counts once, even if shared by several blocks. Partial work earns no guessed credit.</p>
         <p>This measures the current plan, not time remaining or how much code is written. Laptop checks and board checks are separate steps. Adding work changes the total.</p>
         ${progress.unplanned.length ? `<p class="warning-box">Plan needed: ${progress.unplanned.map((n) => escapeHtml(n.name)).join(", ")}.</p>` : ""}
-        <p>Outside this total: ${progress.excluded.map((n) => `${escapeHtml(n.name)} — ${progressLabel(blockProgress(state.data, n))}`).join("; ") || "none"}.</p>
+        <p>Outside this total: ${progress.excluded.filter((n) => !groupedInformation(n)).map((n) => `${escapeHtml(n.name)} — ${progressLabel(blockProgress(state.data, n))}`).join("; ") || "none"}.</p>
       </div></details>
     </div>`;
   container.querySelectorAll("[data-open-section]").forEach((button) => {
@@ -184,14 +244,17 @@ function blockSummary(node) {
   const blockers = blockersForNode(node.id);
   const connections = state.data.edges.filter((edge) => edge.sourceId === node.id || edge.destinationId === node.id).length;
   const done = progress.milestones.filter(checkpointComplete).length;
+  const informational = groupedInformation(node);
+  const section = groupFor(node.id)?.[1].label;
   return `<h2 id="detail-title">${escapeHtml(node.name)}</h2>
     <p class="block-purpose">${escapeHtml(node.responsibility)}</p>
-    <div class="block-progress"><strong>${progressLabel(progress)}</strong><span>${progress.percent === null ? (progress.scope === "v1" ? "Define the completion checklist first" : "Not included in the V1 total") : `${progress.complete} of ${progress.total} checkpoints complete`}</span></div>
+    ${section ? `<p class="muted block-group-detail">Group: ${escapeHtml(section)}</p>` : ""}
+    ${informational ? "" : `<div class="block-progress"><strong>${progressLabel(progress)}</strong><span>${progress.percent === null ? (progress.scope === "v1" ? "Define the completion checklist first" : "Not included in the V1 total") : `${progress.complete} of ${progress.total} checkpoints complete`}</span></div>`}
     ${progress.scope === "v1" ? `<progress class="${progress.percent === 100 ? "complete" : ""}" value="${progress.percent ?? 0}" max="100" aria-label="${escapeHtml(node.name)} checkpoints completed"></progress>` : ""}
     <div style="margin-top:10px">${statusBadge(node)}</div>
     <div class="next-step"><h3>Next step</h3><p>${escapeHtml(node.nextAction)}</p></div>
     ${blockers.length ? `<p class="decision-note">⚑ ${plural(blockers.length, "open decision")} may hold up related work. Independent code can still proceed.</p>` : ""}
-    <details class="section-details" open><summary>Completion checklist <span class="count">${done}/${progress.milestones.length}</span></summary><p class="muted checklist-help">Tick to record a passed check. Untick to reopen it. Save to keep changes.</p>${checkpointList(progress)}</details>
+    ${informational ? "" : `<details class="section-details" open><summary>Completion checklist <span class="count">${done}/${progress.milestones.length}</span></summary><p class="muted checklist-help">Tick to record a passed check. Untick to reopen it. Save to keep changes.</p>${checkpointList(progress)}</details>`}
     ${blockers.length ? `<details class="section-details" open><summary>Open decisions <span class="count">${blockers.length}</span></summary>${linkedCards(blockers)}</details>` : ""}
     <details class="section-details"><summary>Connections <span class="count">${connections}</span></summary>${connectionCards(node.id)}</details>`;
 }
@@ -201,9 +264,10 @@ const MAX_ZOOM = 2;
 
 function graphBounds() {
   const positions = Object.values(state.data?.layout.nodes ?? {});
+  const groups = groupEntries().map(([, group]) => group);
   return {
-    width: Math.max(600, ...positions.map((p) => p.x + NODE_WIDTH + 30)),
-    height: Math.max(400, ...positions.map((p) => p.y + NODE_HEIGHT + 30)),
+    width: Math.max(600, ...positions.map((p) => p.x + NODE_WIDTH + 30), ...groups.map((g) => g.x + g.width + 30)),
+    height: Math.max(400, ...positions.map((p) => p.y + NODE_HEIGHT + 30), ...groups.map((g) => g.y + g.height + 30)),
   };
 }
 
@@ -315,7 +379,8 @@ function nodeTone(node, progress) {
 }
 
 function inScope(nodeId) {
-  return recordById("nodes", nodeId)?.progress?.scope === "v1";
+  const node = recordById("nodes", nodeId);
+  return node && (node.progress?.scope === "v1" || groupedInformation(node));
 }
 
 function arrowMarker(id, kind) {
@@ -328,6 +393,33 @@ function truncate(text, max) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
+function renderGraphGroups() {
+  const layer = svgElement("g", { class: "graph-groups", "pointer-events": "none" });
+  for (const [id, group] of groupEntries()) {
+    const progress = groupProgress(state.data, group.nodeIds);
+    const summary = progress.total === 0 ? "No checklist yet" : progress.percent === null ? "Checklist incomplete" : `${progress.percent}% · ${progress.complete}/${progress.total}`;
+    const section = svgElement("g", { class: "graph-group", "data-group-id": id, role: "img", "aria-label": `${group.label}: ${summary}` });
+    section.append(svgElement("rect", { x: group.x, y: group.y, width: group.width, height: group.height, rx: 12, class: "graph-group-box" }));
+    const label = svgElement("text", { x: group.x + 16, y: group.y + 25, class: "graph-group-label" });
+    const textEnd = group.x + group.width - 16;
+    const barWidth = progress.percent !== null && group.width >= 316 ? Math.min(130, 0.26 * group.width) : 0;
+    const summaryEnd = textEnd - (barWidth ? barWidth + 12 : 0);
+    const caption = svgElement("text", { x: summaryEnd, y: group.y + 25, class: "graph-group-summary", "text-anchor": "end" });
+    caption.textContent = summary;
+    label.textContent = truncate(group.label, Math.max(4, Math.floor((summaryEnd - group.x - 30 - summary.length * 8) / 9)));
+    section.append(label, caption);
+    if (barWidth) {
+      const barX = textEnd - barWidth;
+      section.append(
+        svgElement("rect", { x: barX, y: group.y + 15, width: barWidth, height: 10, rx: 5, class: "graph-group-track" }),
+        svgElement("rect", { x: barX, y: group.y + 15, width: barWidth * progress.percent / 100, height: 10, rx: 5, class: "graph-group-fill" }),
+      );
+    }
+    layer.append(section);
+  }
+  return layer;
+}
+
 function renderGraph() {
   if (!state.data) return;
   sizeGraph();
@@ -337,6 +429,7 @@ function renderGraph() {
   clip.append(svgElement("rect", { width: NODE_WIDTH, height: NODE_HEIGHT, rx: 10 }));
   defs.append(arrowMarker("arrow", ""), arrowMarker("arrow-related", "related"), arrowMarker("arrow-selected", "selected"), clip);
   svg.append(defs);
+  if (groupEntries().length) svg.append(renderGraphGroups());
 
   const edges = state.data.edges.filter((edge) => state.data.layout.nodes[edge.sourceId] && state.data.layout.nodes[edge.destinationId]);
   const ports = computePorts(edges);
@@ -380,13 +473,15 @@ function renderGraph() {
     const selected = state.selected?.type === "node" && state.selected.id === node.id;
     const blockers = blockersForNode(node.id);
     const progress = blockProgress(state.data, node);
-    const outOfScope = progress.scope !== "v1";
+    const informational = groupedInformation(node);
+    const groupLabel = groupFor(node.id)?.[1].label;
+    const outOfScope = progress.scope !== "v1" && !informational;
     const group = svgElement("g", {
       transform: `translate(${position.x} ${position.y})`,
       class: `graph-node tone-${nodeTone(node, progress)} ${selected ? "selected" : ""} ${outOfScope ? "out-of-scope" : ""}`,
       tabindex: "0",
       role: "button",
-      "aria-label": `${node.name}: ${progressLabel(progress)}${progress.total ? `; ${progress.complete} of ${progress.total} checkpoints complete` : ""}${blockers.length ? `; ${plural(blockers.length, "open decision")}` : ""}`,
+      "aria-label": `${node.name}${groupLabel ? ` in ${groupLabel}` : ""}: ${informational ? developmentLabel(node.developmentStatus) : progressLabel(progress)}${progress.total ? `; ${progress.complete} of ${progress.total} checkpoints complete` : ""}${blockers.length ? `; ${plural(blockers.length, "open decision")}` : ""}`,
       "data-node-id": node.id,
     });
     const tooltip = svgElement("title");
@@ -398,15 +493,16 @@ function renderGraph() {
     name.textContent = truncate(node.name, 21);
     const percent = svgElement("text", { x: "18", y: "54", class: "node-percent" });
     percent.textContent = progressLabel(progress);
-    group.append(name, percent);
-    if (!outOfScope) {
+    group.append(name);
+    if (!informational) group.append(percent);
+    if (progress.scope === "v1") {
       const count = svgElement("text", { x: "186", y: "54", class: "node-summary", "text-anchor": "end" });
       count.textContent = progress.percent === null ? "" : `${progress.complete}/${progress.total} steps`;
       const track = svgElement("rect", { x: "18", y: "63", width: "168", height: "6", rx: "3", class: "node-progress-track" });
       const fill = svgElement("rect", { x: "18", y: "63", width: 168 * (progress.percent ?? 0) / 100, height: "6", rx: "3", class: "node-progress-fill" });
       group.append(count, track, fill);
     }
-    const status = svgElement("text", { x: "18", y: "92", class: blockers.length ? "node-flag" : "node-summary" });
+    const status = svgElement("text", { x: "18", y: informational ? "61" : "92", class: blockers.length ? "node-flag" : "node-summary" });
     status.textContent = blockers.length ? `⚑ ${plural(blockers.length, "open decision")}` : outOfScope ? "Outside V1 total" : developmentLabel(node.developmentStatus);
     group.append(status);
     group.addEventListener("pointerdown", (event) => startDrag(event, node.id));
@@ -487,10 +583,16 @@ svg.addEventListener("pointermove", (event) => {
   if (!state.drag) return;
   const point = svgPoint(event);
   if (!state.drag.moved && Math.hypot(point.x - state.drag.startX, point.y - state.drag.startY) < 5) return;
-  state.data.layout.nodes[state.drag.nodeId] = {
+  const position = {
     x: Math.max(10, Math.round(point.x - state.drag.dx)),
     y: Math.max(10, Math.round(point.y - state.drag.dy)),
   };
+  const group = groupFor(state.drag.nodeId)?.[1];
+  if (group && group.width >= NODE_WIDTH + 28 && group.height >= NODE_HEIGHT + 52) {
+    position.x = Math.max(group.x + 14, Math.min(position.x, group.x + group.width - NODE_WIDTH - 14));
+    position.y = Math.max(group.y + 38, Math.min(position.y, group.y + group.height - NODE_HEIGHT - 14));
+  }
+  state.data.layout.nodes[state.drag.nodeId] = position;
   if (!state.drag.moved) state.selected = { type: "node", id: state.drag.nodeId };
   state.drag.moved = true;
   renderGraph();
@@ -552,10 +654,13 @@ function nodeForm(node) {
         <div class="field full"><label for="implementationSummary">Observed implementation</label><textarea id="implementationSummary" name="implementationSummary">${escapeHtml(node.implementationSummary)}</textarea></div>
         <div class="field full"><label for="knownGaps">Known missing or stubbed work</label><textarea id="knownGaps" name="knownGaps">${escapeHtml(node.knownGaps)}</textarea></div>
         <div class="field full"><label for="nextAction">Next action</label><textarea id="nextAction" name="nextAction" required>${escapeHtml(node.nextAction)}</textarea></div>
+        <div class="field"><label for="groupId">Diagram group</label><select id="groupId" name="groupId"><option value="">Ungrouped</option>${groupOptions(node.id)}</select></div>
+        <div class="field"><label for="newGroupLabel">Or create a group</label><input id="newGroupLabel" name="newGroupLabel" maxlength="64" placeholder="New group name"></div>
         <div class="field"><label for="progressScope">Progress scope</label><select id="progressScope" name="progressScope">
+          ${groupEntries().length ? `<option value="none" ${!node.progress ? "selected" : ""}>Informational (no checklist)</option>` : ""}
           <option value="v1" ${node.progress?.scope === "v1" ? "selected" : ""}>V1</option>
           <option value="later" ${node.progress?.scope === "later" ? "selected" : ""}>Later (V2)</option>
-          <option value="undecided" ${!node.progress || node.progress.scope === "undecided" ? "selected" : ""}>Undecided</option>
+          <option value="undecided" ${node.progress?.scope === "undecided" || (!node.progress && !groupEntries().length) ? "selected" : ""}>Undecided</option>
         </select></div>
         <div class="field full"><label for="progressMilestoneIds">Checkpoint IDs (comma-separated)</label><input id="progressMilestoneIds" name="progressMilestoneIds" value="${escapeHtml((node.progress?.milestoneIds ?? []).join(", "))}"></div>
         <div class="field full"><label for="linkedRequirementIds">Requirement IDs (comma-separated)</label><input id="linkedRequirementIds" name="linkedRequirementIds" value="${escapeHtml(node.linkedRequirementIds.join(", "))}"></div>
@@ -825,6 +930,13 @@ function applyRecordForm(event) {
   const form = new FormData(event.currentTarget);
   if (state.selected.type === "node") {
     const node = recordById("nodes", state.selected.id);
+    let groupPlan;
+    try {
+      groupPlan = planGroupEdit(node.id, form.get("groupId"), form.get("newGroupLabel").trim());
+    } catch (error) {
+      alert(error.message);
+      return;
+    }
     Object.assign(node, {
       name: form.get("name").trim(),
       responsibility: form.get("responsibility").trim(),
@@ -841,6 +953,8 @@ function applyRecordForm(event) {
       sourceRefs: listFromInput(form.get("sourceRefs")),
       lastMeaningfulUpdate: today(),
     });
+    if (form.get("progressScope") === "none") delete node.progress;
+    applyGroupEdit(node.id, groupPlan);
   } else if (state.selected.type === "edge") {
     const edge = recordById("edges", state.selected.id);
     Object.assign(edge, {
@@ -909,6 +1023,8 @@ function removeSelected() {
     }
     if (!confirm(`Remove block '${selected.id}'?`)) return;
     state.data.nodes = state.data.nodes.filter((node) => node.id !== selected.id);
+    const group = groupFor(selected.id)?.[1];
+    if (group) group.nodeIds = group.nodeIds.filter((id) => id !== selected.id);
     delete state.data.layout.nodes[selected.id];
   } else if (selected.type === "edge") {
     const requirementLinks = state.data.requirements.filter((requirement) => requirement.affectedEdgeIds.includes(selected.id)).map((requirement) => requirement.id);
