@@ -179,13 +179,28 @@ h3 { margin: 20px 0 8px; font-size: 13px; text-transform: uppercase; letter-spac
 .graph-edge.related.two-way { marker-start: url(#arrow-related); }
 .graph-edge.selected { stroke: var(--focus); stroke-width: 3.5; marker-end: url(#arrow-selected); }
 .graph-edge.selected.two-way { marker-start: url(#arrow-selected); }
+/* Relationship semantics override legacy focus/out-of-scope decoration. */
+.graph-edge.relation-sequence { stroke: var(--brand); stroke-width: 2.4; stroke-dasharray: none; marker-end: url(#arrow-sequence); }
+.graph-edge.relation-sequence.two-way { marker-start: url(#arrow-sequence); }
+.graph-edge.relation-hierarchy { stroke: var(--muted); stroke-width: 1.35; stroke-dasharray: 6 5; marker-end: url(#arrow-hierarchy); }
+.graph-edge.relation-hierarchy.two-way { marker-start: url(#arrow-hierarchy); }
+.graph-edge.relation-sequence.related, .graph-edge.relation-sequence.selected { stroke-width: 3.6; }
+.graph-edge.relation-hierarchy.related, .graph-edge.relation-hierarchy.selected { stroke-width: 2.45; }
+.arrow-fill.relation-sequence { fill: var(--brand); }
+.arrow-fill.relation-hierarchy { fill: var(--muted); }
+.graph-relationship-legend { cursor: grab; }
+.graph-relationship-legend:active { cursor: grabbing; }
+.graph-legend-box { fill: var(--panel); stroke: var(--line-strong); stroke-width: 1.5; }
+.graph-relationship-legend:focus-visible .graph-legend-box { stroke: var(--focus); stroke-width: 3; }
+.graph-legend-heading { fill: var(--ink); font-size: 13px; font-weight: 750; }
+.graph-legend-text { fill: var(--ink); font-size: 13px; font-weight: 550; }
 .graph-edge-hit { fill: none; stroke: transparent; stroke-width: 16; cursor: pointer; }
 .graph-edge-hit:hover + .edge-hover { opacity: 1; }
 .arrow-fill { fill: var(--edge); }
 .arrow-fill.related { fill: var(--brand); }
 .arrow-fill.selected { fill: var(--focus); }
 .edge-label { fill: var(--focus); font-size: 12px; font-weight: 700; paint-order: stroke; stroke: var(--panel); stroke-width: 5px; stroke-linejoin: round; pointer-events: none; }
-#graph.has-focus .graph-edge:not(.related):not(.selected) { opacity: .18; }
+#graph.has-focus .graph-edge:not(.legend-sample):not(.related):not(.selected) { opacity: .18; }
 #graph.has-focus .graph-node:not(.related):not(.selected):not(.hovered) { opacity: .5; }
 
 /* ---------- Graph: nodes ---------- */

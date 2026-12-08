@@ -200,6 +200,9 @@ export function validateTracker(data) {
     if (!nodeIds.has(edge.destinationId)) errors.push(`${label}.destinationId references unknown node '${edge.destinationId}'.`);
     if (edge.sourceId === edge.destinationId) warnings.push(`${label} connects a node to itself.`);
     if (!new Set(["one-way", "two-way"]).has(edge.direction)) errors.push(`${label}.direction must be one-way or two-way.`);
+    if (edge.relationship !== undefined && !["sequence", "hierarchy"].includes(edge.relationship)) {
+      errors.push(`${label}.relationship must be sequence or hierarchy, or be omitted.`);
+    }
     validateStatus(edge.developmentStatus, DEVELOPMENT_STATUSES, `${label}.developmentStatus`, errors);
     validateStatus(edge.verificationStatus, VERIFICATION_STATUSES, `${label}.verificationStatus`, errors);
     validateReferences(edge.linkedRequirementIds, requirementIds, `${label}.linkedRequirementIds`, errors);
@@ -291,6 +294,12 @@ export function validateTracker(data) {
     for (const nodeId of Object.keys(data.layout.nodes)) {
       if (!nodeIds.has(nodeId)) errors.push(`layout.nodes contains unknown node '${nodeId}'.`);
     }
+  }
+
+  const legend = data.layout?.legend;
+  if (legend !== undefined && (!isObject(legend) || !Number.isFinite(legend.x) || !Number.isFinite(legend.y) || legend.x < 0 || legend.y < 0
+    || Object.keys(legend).some((key) => key !== "x" && key !== "y"))) {
+    errors.push("layout.legend must have finite non-negative numeric x/y coordinates.");
   }
 
   const groups = data.layout?.groups;

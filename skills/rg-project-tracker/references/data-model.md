@@ -69,3 +69,14 @@ existing group or create a new one. Group progress counts the union of
 explicit, evidence-backed checklist records for its members. A group with
 no checklist shows no percentage. Existing diagrams without groups behave
 as before. Nested diagrams are not part of this feature.
+
+### Hosted semantic connections and legend
+
+Set optional `edge.relationship` to `sequence` for a solid blue next-step
+arrow or `hierarchy` for a dashed containment arrow. Omit it for the
+original style. A sequence documents the usual order, not a gate or
+a claim that rework is prohibited. Every typed arrow retains normal
+selection and editing. The canvas legend appears automatically when
+typed arrows exist; optional `layout.legend: {x,y}` uses nonnegative
+diagram coordinates. Drag it, or focus it and use the arrow keys, then
+save the layout. The legend has no effect on checklist progress.

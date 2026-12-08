@@ -26,3 +26,18 @@ test("group progress counts unique, evidence-backed checks", () => {
   assert.deepEqual([result.complete,result.total,result.percent],[1,2,50]);
   assert.equal(groupProgress(data, []).percent, null);
 });
+
+test("optional semantic arrows and canvas legend validate without altering legacy data", () => {
+  const data = structuredClone(fixture);
+  assert.equal(validateTracker(data).valid, true);
+  data.edges[0].relationship = "sequence";
+  data.edges[1].relationship = "hierarchy";
+  data.layout ??= {};
+  data.layout.legend = {x:42,y:18};
+  assert.equal(validateTracker(data).valid, true);
+  data.edges[0].relationship = "custom";
+  assert.match(validateTracker(data).errors.join(" "), /relationship/);
+  data.edges[0].relationship = "sequence";
+  data.layout.legend.x = -1;
+  assert.match(validateTracker(data).errors.join(" "), /legend/);
+});

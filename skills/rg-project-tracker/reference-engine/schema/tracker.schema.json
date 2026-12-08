@@ -151,6 +151,24 @@
               }
             }
           }
+        },
+        "legend": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y"
+          ],
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": 0
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
         }
       }
     }
@@ -321,6 +339,12 @@
         },
         "lastMeaningfulUpdate": {
           "$ref": "#/$defs/date"
+        },
+        "relationship": {
+          "enum": [
+            "sequence",
+            "hierarchy"
+          ]
         }
       }
     },

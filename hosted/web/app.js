@@ -11,6 +11,9 @@ let editingCheckpointId = null;
 
 const NODE_WIDTH = 200;
 const NODE_HEIGHT = 108;
+const LEGEND_WIDTH = 260;
+const LEGEND_HEIGHT = 72;
+const RELATIONSHIPS = { sequence: "Design sequence", hierarchy: "Hierarchy" };
 const SVG_NS = "http://www.w3.org/2000/svg";
 const developmentStatuses = ["not started", "in progress", "partially implemented", "implemented", "blocked", "needs revision"];
 const verificationStatuses = ["not tested", "partially tested", "passed", "failed", "requires retesting"];
@@ -23,6 +26,7 @@ const state = {
   dirty: false,
   stale: false,
   drag: null,
+  legendDrag: null,
   pan: null,
   zoom: null,
   scale: 1,
@@ -262,13 +266,30 @@ function blockSummary(node) {
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 2;
 
-function graphBounds() {
+function contentBounds() {
   const positions = Object.values(state.data?.layout.nodes ?? {});
   const groups = groupEntries().map(([, group]) => group);
   return {
     width: Math.max(600, ...positions.map((p) => p.x + NODE_WIDTH + 30), ...groups.map((g) => g.x + g.width + 30)),
     height: Math.max(400, ...positions.map((p) => p.y + NODE_HEIGHT + 30), ...groups.map((g) => g.y + g.height + 30)),
   };
+}
+
+function relationshipKinds() {
+  const known = new Set(state.data?.edges.map((edge) => edge.relationship) ?? []);
+  return Object.keys(RELATIONSHIPS).filter((kind) => known.has(kind));
+}
+
+function legendPosition() {
+  const { width } = contentBounds();
+  return state.data.layout.legend ?? { x: width + 12, y: 12 };
+}
+
+function graphBounds() {
+  const bounds = contentBounds();
+  if (!relationshipKinds().length) return bounds;
+  const p = legendPosition();
+  return { width: Math.max(bounds.width, p.x + LEGEND_WIDTH + 30), height: Math.max(bounds.height, p.y + LEGEND_HEIGHT + 30) };
 }
 
 function sizeGraph() {
@@ -420,6 +441,59 @@ function renderGraphGroups() {
   return layer;
 }
 
+function renderRelationshipLegend() {
+  const kinds = relationshipKinds();
+  if (!kinds.length) return null;
+  const p = legendPosition();
+  const legend = svgElement("g", {
+    transform: `translate(${p.x} ${p.y})`, class: "graph-relationship-legend", tabindex: "0", role: "group",
+    "aria-label": "Relationship legend. Solid: design sequence. Dashed: hierarchy. Drag or use the arrow keys to move, then save."
+  });
+  const box = svgElement("rect", { width: LEGEND_WIDTH, height: LEGEND_HEIGHT, rx: 9, class: "graph-legend-box" });
+  const title = svgElement("title");
+  title.textContent = "Drag or use arrow keys to move this legend. Save to keep the position.";
+  const heading = svgElement("text", { x: 12, y: 19, class: "graph-legend-heading" });
+  heading.textContent = "Relationships";
+  legend.append(title, box, heading);
+  for (const [i, kind] of kinds.entries()) {
+    const y = 37 + i * 20;
+    const sample = svgElement("path", { d: `M 13 ${y} H 60`, class: `graph-edge relation-${kind} legend-sample` });
+    const label = svgElement("text", { x: 74, y: y + 4, class: "graph-legend-text" });
+    label.textContent = RELATIONSHIPS[kind];
+    legend.append(sample, label);
+  }
+  legend.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || state.legendDrag || state.drag || state.pan) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const point = svgPoint(event);
+    state.legendDrag = { id: event.pointerId, old: { ...p }, dx: point.x - p.x, dy: point.y - p.y, x: p.x, y: p.y, moved: false, bounds: graphBounds() };
+    svg.setPointerCapture(event.pointerId);
+  });
+  legend.addEventListener("keydown", (event) => {
+    const step = event.shiftKey ? 40 : 10;
+    const directions = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    if (!Object.hasOwn(directions, event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const [dx, dy] = directions[event.key];
+    const position = clampLegend({ x: p.x + dx, y: p.y + dy }, graphBounds());
+    if (position.x === p.x && position.y === p.y) return;
+    state.data.layout.legend = position;
+    markDirty("Legend moved — save to keep it");
+    renderGraph();
+    svg.querySelector(".graph-relationship-legend")?.focus({ preventScroll: true });
+  });
+  return legend;
+}
+
+function clampLegend(position, bounds) {
+  return {
+    x: Math.round(Math.max(0, Math.min(position.x, bounds.width - LEGEND_WIDTH))),
+    y: Math.round(Math.max(0, Math.min(position.y, bounds.height - LEGEND_HEIGHT))),
+  };
+}
+
 function renderGraph() {
   if (!state.data) return;
   sizeGraph();
@@ -428,6 +502,7 @@ function renderGraph() {
   const clip = svgElement("clipPath", { id: "node-clip" });
   clip.append(svgElement("rect", { width: NODE_WIDTH, height: NODE_HEIGHT, rx: 10 }));
   defs.append(arrowMarker("arrow", ""), arrowMarker("arrow-related", "related"), arrowMarker("arrow-selected", "selected"), clip);
+  for (const kind of relationshipKinds()) defs.append(arrowMarker(`arrow-${kind}`, `relation-${kind}`));
   svg.append(defs);
   if (groupEntries().length) svg.append(renderGraphGroups());
 
@@ -437,19 +512,21 @@ function renderGraph() {
   const labelLayer = svgElement("g", { class: "label-layer" });
   for (const edge of edges) {
     const geometry = edgePath(edge, ports);
+    const relationship = Object.hasOwn(RELATIONSHIPS, edge.relationship) ? edge.relationship : "";
+    const semanticLabel = relationship ? RELATIONSHIPS[relationship] : "Connection";
     const selected = state.selected?.type === "edge" && state.selected.id === edge.id;
     const outOfScope = !inScope(edge.sourceId) || !inScope(edge.destinationId);
     const path = svgElement("path", {
       d: geometry.d,
-      class: `graph-edge ${edge.direction === "two-way" ? "two-way" : ""} ${selected ? "selected" : ""} ${outOfScope ? "out-of-scope" : ""}`,
+      class: `graph-edge ${edge.direction === "two-way" ? "two-way" : ""} ${selected ? "selected" : ""} ${outOfScope ? "out-of-scope" : ""} ${relationship ? `relation-${relationship}` : ""}`,
       "data-source": edge.sourceId,
       "data-destination": edge.destinationId,
     });
     const sourceName = recordById("nodes", edge.sourceId).name;
     const destinationName = recordById("nodes", edge.destinationId).name;
-    const hit = svgElement("path", { d: geometry.d, class: "graph-edge-hit", "data-edge-id": edge.id, tabindex: "0", role: "button", "aria-label": `Connection from ${sourceName} to ${destinationName}` });
+    const hit = svgElement("path", { d: geometry.d, class: "graph-edge-hit", "data-edge-id": edge.id, tabindex: "0", role: "button", "aria-label": `${semanticLabel} from ${sourceName} to ${destinationName}` });
     const tooltip = svgElement("title");
-    tooltip.textContent = `${sourceName} ${edge.direction === "two-way" ? "⇄" : "→"} ${destinationName}\n${edge.purpose}`;
+    tooltip.textContent = `${relationship ? `${semanticLabel}: ` : ""}${sourceName} ${edge.direction === "two-way" ? "⇄" : "→"} ${destinationName}\n${edge.purpose}`;
     hit.append(tooltip);
     const selectEdge = (event) => {
       event.stopPropagation();
@@ -461,7 +538,7 @@ function renderGraph() {
     edgeLayer.append(path, hit);
     if (selected) {
       const label = svgElement("text", { x: geometry.labelX, y: geometry.labelY, class: "edge-label", "text-anchor": "middle" });
-      label.textContent = truncate(edge.interfaceType || edge.dataDescription || "Selected connection", 40);
+      label.textContent = truncate(relationship ? semanticLabel : edge.interfaceType || edge.dataDescription || "Selected connection", 40);
       labelLayer.append(label);
     }
   }
@@ -517,6 +594,8 @@ function renderGraph() {
     svg.append(group);
   }
   svg.append(labelLayer);
+  const legend = renderRelationshipLegend();
+  if (legend) svg.append(legend);
   applyFocus();
 }
 
@@ -546,7 +625,7 @@ function svgPoint(event) {
 }
 
 function startDrag(event, nodeId) {
-  if (event.button !== 0) return;
+  if (event.button !== 0 || state.legendDrag) return;
   event.preventDefault();
   event.stopPropagation();
   const point = svgPoint(event);
@@ -563,13 +642,24 @@ function startDrag(event, nodeId) {
 }
 
 svg.addEventListener("pointerdown", (event) => {
-  if (event.button !== 0 || state.drag) return;
+  if (event.button !== 0 || state.drag || state.legendDrag) return;
   const scroller = svg.parentElement;
   state.pan = { x: event.clientX, y: event.clientY, left: scroller.scrollLeft, top: scroller.scrollTop, moved: false };
   svg.setPointerCapture(event.pointerId);
 });
 
 svg.addEventListener("pointermove", (event) => {
+  if (state.legendDrag) {
+    const drag = state.legendDrag;
+    if (drag.id !== event.pointerId) return;
+    const point = svgPoint(event);
+    const p = clampLegend({ x: point.x - drag.dx, y: point.y - drag.dy }, drag.bounds);
+    if (!drag.moved && Math.hypot(p.x - drag.old.x, p.y - drag.old.y) < 5) return;
+    drag.moved = true;
+    drag.x = p.x; drag.y = p.y;
+    svg.querySelector(".graph-relationship-legend")?.setAttribute("transform", `translate(${p.x} ${p.y})`);
+    return;
+  }
   if (state.pan) {
     const dx = event.clientX - state.pan.x;
     const dy = event.clientY - state.pan.y;
@@ -599,7 +689,18 @@ svg.addEventListener("pointermove", (event) => {
   svg.querySelector(`[data-node-id="${CSS.escape(state.drag.nodeId)}"]`)?.classList.add("dragging");
 });
 
-function endPointer() {
+function endPointer(event) {
+  if (state.legendDrag) {
+    const drag = state.legendDrag;
+    if (drag.id !== event.pointerId) return;
+    state.legendDrag = null;
+    if (event.type === "pointerup" && drag.moved && (drag.x !== drag.old.x || drag.y !== drag.old.y)) {
+      state.data.layout.legend = { x: drag.x, y: drag.y };
+      markDirty("Legend moved — save to keep it");
+    }
+    renderGraph();
+    return;
+  }
   if (state.pan) {
     const moved = state.pan.moved;
     state.pan = null;
@@ -621,6 +722,7 @@ function endPointer() {
 
 svg.addEventListener("pointerup", endPointer);
 svg.addEventListener("pointercancel", endPointer);
+svg.addEventListener("lostpointercapture", (event) => { if (state.legendDrag) endPointer(event); });
 
 function linkedCards(requirements) {
   if (!requirements.length) return '<p class="muted">No linked requirements.</p>';
@@ -681,6 +783,7 @@ function edgeForm(edge) {
   return `
     <h2 id="detail-title">${escapeHtml(recordById("nodes", edge.sourceId).name)} → ${escapeHtml(recordById("nodes", edge.destinationId).name)}</h2>
     <p>${escapeHtml(edge.purpose)}</p>
+    ${Object.hasOwn(RELATIONSHIPS, edge.relationship) ? `<p class="muted"><strong>Relationship:</strong> ${RELATIONSHIPS[edge.relationship]}</p>` : ""}
     ${statusBadge(edge)}
     ${edge.dataDescription ? `<p class="muted"><strong>Carries:</strong> ${escapeHtml(edge.dataDescription)}</p>` : ""}
     <div class="next-step"><h3>Next step</h3><p>${escapeHtml(edge.nextAction)}</p></div>
@@ -691,6 +794,10 @@ function edgeForm(edge) {
         <div class="field"><label for="sourceId">Source</label><select id="sourceId" name="sourceId">${nodeOptions}</select></div>
         <div class="field"><label for="destinationId">Destination</label><select id="destinationId" name="destinationId">${nodeOptions}</select></div>
         <div class="field"><label for="direction">Direction</label><select id="direction" name="direction">${optionList(["one-way", "two-way"], edge.direction)}</select></div>
+        <div class="field"><label for="relationship">Relationship</label><select id="relationship" name="relationship">
+          <option value="">Default</option>
+          ${Object.entries(RELATIONSHIPS).map(([kind, name]) => `<option value="${kind}" ${edge.relationship === kind ? "selected" : ""}>${name}</option>`).join("")}
+        </select></div>
         <div class="field"><label for="interfaceType">Interface type or TBD</label><input id="interfaceType" name="interfaceType" value="${escapeHtml(edge.interfaceType ?? "")}"></div>
         <div class="field full"><label for="purpose">Purpose</label><textarea id="purpose" name="purpose" required>${escapeHtml(edge.purpose)}</textarea></div>
         <div class="field full"><label for="dataDescription">Data or command</label><textarea id="dataDescription" name="dataDescription" required>${escapeHtml(edge.dataDescription)}</textarea></div>
@@ -974,6 +1081,9 @@ function applyRecordForm(event) {
       sourceRefs: listFromInput(form.get("sourceRefs")),
       lastMeaningfulUpdate: today(),
     });
+    const relationship = form.get("relationship");
+    if (Object.hasOwn(RELATIONSHIPS, relationship)) edge.relationship = relationship;
+    else delete edge.relationship;
   } else if (state.selected.type === "requirement") {
     const requirement = recordById("requirements", state.selected.id);
     const before = requirementFingerprint(requirement);
@@ -1268,8 +1378,9 @@ function consume(event) {
 }
 graphScroller.addEventListener("pointerdown", event => {
   if (event.pointerType === "touch") {
+    if (event.target.closest?.(".graph-relationship-legend") && !touches.size && !state.legendDrag) return;
     consume(event);
-    if (!state.data || middlePan || state.drag || state.pan) return;
+    if (!state.data || middlePan || state.drag || state.pan || state.legendDrag) return;
     touches.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
     graphScroller.setPointerCapture(event.pointerId);
     if (touches.size === 1) {
@@ -1281,7 +1392,7 @@ graphScroller.addEventListener("pointerdown", event => {
     }
   } else if (event.button === 1) {
     consume(event);
-    if (!state.data || touches.size || state.drag || state.pan || middlePan) return;
+    if (!state.data || touches.size || state.drag || state.pan || state.legendDrag || middlePan) return;
     middlePan = panOrigin(event, { pointerId: event.pointerId });
     graphScroller.setPointerCapture(event.pointerId);
     graphScroller.classList.add("panning");
