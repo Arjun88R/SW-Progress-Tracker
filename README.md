@@ -100,7 +100,7 @@ Navigation: **Fit** sizes the whole diagram to the panel; **−/+**, **100%** an
 Ctrl + scroll zoom; drag the background to pan; **Esc** returns to the overview;
 **Ctrl+S** saves.
 
-The **Completion checklist** boxes are editable:
+Flat rows in the **Completion checklist** have editable boxes.
 
 1. Tick a box, enter the result you observed and a supporting log/document/link,
    then choose **Mark complete and passed**.
@@ -108,6 +108,12 @@ The **Completion checklist** boxes are editable:
    several blocks counts once overall.
 3. **Save** (or Ctrl+S) writes the file. Unticking reopens the checkpoint for
    retesting, removes its credit and keeps its old evidence.
+
+A milestone can define one level of `subItems` in the tracker JSON. Each
+sub-item has an `id` (unique across milestones and sub-items), a `label`, and
+a `status` of `not started`, `in progress`, `complete`, or `blocked`. The
+parent row shows the number done and expands to show each sub-item's status.
+Update sub-item statuses in the JSON.
 
 Drag a block to move it. **Apply edits** changes the copy in the browser;
 **Save** validates and writes the file.
@@ -125,8 +131,10 @@ source, the deliberate approval tick and an approver name.
 Progress is finished checkpoints divided by planned checkpoints. It is never
 a guess from time spent or code written.
 
-- A checkpoint counts only when it is `complete`, `passed`, and has a test
+- A flat checkpoint counts only when it is `complete`, `passed`, and has a test
   scope and at least one evidence reference.
+- A checkpoint with sub-items counts once when all of its sub-items are
+  `complete`. An omitted or empty `subItems` list uses the flat checkpoint rules.
 - Each block's `progress.scope` is `v1`, `later` or `undecided`. Only `v1`
   blocks count towards the overall total.
 - Overall progress counts each checkpoint once, even if several blocks share it.

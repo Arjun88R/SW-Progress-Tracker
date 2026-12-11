@@ -1,4 +1,4 @@
-import { blockProgress, overallProgress, progressLabel, checkpointComplete, completeCheckpoint, reopenCheckpoint, developmentLabel, verificationLabel } from "/lib/progress.mjs";
+import { blockProgress, overallProgress, progressLabel, checkpointComplete, checkpointSubItemProgress, completeCheckpoint, reopenCheckpoint, developmentLabel, verificationLabel } from "/lib/progress.mjs";
 
 const svg = document.querySelector("#graph");
 const detail = document.querySelector("#detail");
@@ -141,26 +141,42 @@ function renderOverall() {
   });
 }
 
-function checkpointState(m) {
+function checkpointState(m, subItems) {
+  if (subItems) return subItems.complete === subItems.total
+    ? ["complete", "✓", "Done"] : ["pending", "", "Sub-items incomplete"];
   if (checkpointComplete(m)) return ["complete", "✓", "Done"];
   if (m.verificationStatus === "requires retesting") return ["retest", "↻", "Needs retest"];
   if (m.verificationStatus === "failed") return ["failed", "!", "Failed"];
   return ["pending", "", "To do"];
 }
 
+function checkpointSubItems(milestone, { complete, total }) {
+  const listId = `checkpoint-sub-items-${escapeHtml(milestone.id)}`;
+  return `
+    <div class="checkpoint-sub-items">
+      <button type="button" aria-expanded="false" aria-controls="${listId}" data-sub-items-toggle
+        aria-label="Sub-items for ${escapeHtml(milestone.name)}, ${complete} of ${total} done">Sub-items · ${complete}/${total} done</button>
+      <ul id="${listId}" hidden>${milestone.subItems.map((item) => `
+        <li><span>${escapeHtml(item.label)}</span><strong>${escapeHtml(item.status)}</strong></li>`).join("")}
+      </ul>
+    </div>`;
+}
+
 function checkpointList(progress) {
   if (!progress.milestones.length) return '<p class="muted">No completion plan is defined yet.</p>';
   return `<ul class="checkpoint-list">${progress.milestones.map((m) => {
-    const [kind, , label] = checkpointState(m);
+    const subItems = checkpointSubItemProgress(m);
+    const [kind, , label] = checkpointState(m, subItems);
     return `
-    <li class="${kind}">
-      <input class="checkpoint-toggle" type="checkbox" data-checkpoint="${escapeHtml(m.id)}" ${checkpointComplete(m) ? "checked" : ""}
-        aria-label="${escapeHtml(m.name)}: complete and passed" title="${checkpointComplete(m) ? "Uncheck to reopen; previous evidence is kept" : "Record a result and mark complete"}">
+    <li class="${kind}${subItems ? " has-sub-items" : ""}">
+      ${subItems ? "" : `<input class="checkpoint-toggle" type="checkbox" data-checkpoint="${escapeHtml(m.id)}" ${checkpointComplete(m) ? "checked" : ""}
+        aria-label="${escapeHtml(m.name)}: complete and passed" title="${checkpointComplete(m) ? "Uncheck to reopen; previous evidence is kept" : "Record a result and mark complete"}">`}
       <details><summary>${escapeHtml(m.name)} <span class="checkpoint-status">${label}</span></summary><p>${escapeHtml(m.expectedOutcome)}</p>
         ${m.verificationScope ? `<p><strong>Scope:</strong> ${escapeHtml(m.verificationScope)}</p>` : ""}
         ${m.result ? `<p class="checkpoint-result"><strong>Result:</strong> ${escapeHtml(m.result)}</p>` : ""}
         ${m.evidenceRefs.length ? `<p class="evidence-path">Evidence: ${m.evidenceRefs.map(escapeHtml).join(", ")}</p>` : ""}
       </details>
+      ${subItems ? checkpointSubItems(m, subItems) : ""}
     </li>`;
   }).join("")}</ul>`;
 }
@@ -749,6 +765,14 @@ function renderDetail() {
   });
   detail.querySelector("#record-form")?.addEventListener("submit", applyRecordForm);
   detail.querySelector("#remove-record")?.addEventListener("click", removeSelected);
+  detail.querySelectorAll("[data-sub-items-toggle]").forEach((button) => {
+    const list = document.getElementById(button.getAttribute("aria-controls"));
+    button.addEventListener("click", () => {
+      const expanded = list.hidden;
+      list.hidden = !expanded;
+      button.setAttribute("aria-expanded", String(expanded));
+    });
+  });
   detail.querySelectorAll("[data-checkpoint]").forEach((checkbox) => {
     checkbox.addEventListener("change", () => {
       const milestone = recordById("milestones", checkbox.dataset.checkpoint);

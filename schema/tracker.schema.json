@@ -574,6 +574,31 @@
         }
       }
     },
+    "completionState": {
+      "enum": [
+        "not started",
+        "in progress",
+        "complete",
+        "blocked"
+      ]
+    },
+    "milestoneSubItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "status"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "status": {
+          "$ref": "#/$defs/completionState"
+        }
+      }
+    },
     "milestone": {
       "type": "object",
       "additionalProperties": false,
@@ -610,12 +635,14 @@
           "minLength": 1
         },
         "completionState": {
-          "enum": [
-            "not started",
-            "in progress",
-            "complete",
-            "blocked"
-          ]
+          "$ref": "#/$defs/completionState"
+        },
+        "subItems": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/milestoneSubItem"
+          }
         },
         "verificationStatus": {
           "$ref": "#/$defs/verificationStatus"

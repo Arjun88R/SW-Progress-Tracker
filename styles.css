@@ -258,8 +258,13 @@ progress.complete::-moz-progress-bar { background: var(--pass); }
 .count { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); font-size: 11px; text-align: center; }
 
 .checkpoint-list { list-style: none; margin: 0; padding: 0; }
-.checkpoint-list li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); }
-.checkpoint-list li:last-child { border-bottom: 0; }
+.checkpoint-list > li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.checkpoint-list > li:last-child { border-bottom: 0; }
+.checkpoint-list > .has-sub-items { grid-template-columns: minmax(0, 1fr); }
+.checkpoint-sub-items { margin-inline-start: 16px; overflow-wrap: anywhere; }
+.checkpoint-sub-items button { font-size: 13px; }
+.checkpoint-sub-items ul { list-style: none; margin: 8px 0 0; padding-inline-start: 12px; border-inline-start: 2px solid var(--line-strong); }
+.checkpoint-sub-items li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 4px 0; font-size: 13px; }
 .checkpoint-toggle { width: 20px; height: 20px; margin: 0; accent-color: var(--pass); cursor: pointer; }
 .checkpoint-status { color: var(--muted); font-size: 11px; font-weight: 400; }
 .retest .checkpoint-status, .failed .checkpoint-status { color: var(--blocked); }

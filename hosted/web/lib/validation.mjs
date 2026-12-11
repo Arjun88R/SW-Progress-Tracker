@@ -32,6 +32,7 @@ const SOURCE_APPROVAL_STATUSES = new Set([
 ]);
 
 const ID_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const COMPLETION_STATES = new Set(["not started", "in progress", "complete", "blocked"]);
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -87,6 +88,32 @@ function validateReferences(values, validIds, label, errors) {
 function validateStatus(value, allowed, label, errors) {
   if (!allowed.has(value)) {
     errors.push(`${label} has unsupported value '${String(value)}'.`);
+  }
+}
+
+function validateSubItems(subItems, label, checkpointIds, errors) {
+  if (!Array.isArray(subItems)) {
+    errors.push(`${label} must be an array.`);
+    return;
+  }
+  for (const id of validateIds(subItems, label, errors)) {
+    if (checkpointIds.has(id)) {
+      errors.push(`${label} contains duplicate checkpoint id '${id}'.`);
+    }
+    checkpointIds.add(id);
+  }
+  for (const [index, item] of subItems.entries()) {
+    if (!isObject(item)) continue;
+    const entry = `${label}[${index}]`;
+    if (typeof item.label !== "string" || !item.label.trim()) {
+      errors.push(`${entry}.label must be a non-empty string.`);
+    }
+    validateStatus(item.status, COMPLETION_STATES, `${entry}.status`, errors);
+    for (const field of Object.keys(item)) {
+      if (!["id", "label", "status"].includes(field)) {
+        errors.push(`${entry} has unsupported field '${field}'.`);
+      }
+    }
   }
 }
 
@@ -268,9 +295,13 @@ export function validateTracker(data) {
     if (typeof source.currentTarget !== "boolean") errors.push(`${label}.currentTarget must be boolean.`);
   }
 
+  const checkpointIds = new Set(milestoneIds);
   for (const milestone of milestones.filter(isObject)) {
     const label = `milestone '${milestone.id ?? "?"}'`;
-    validateStatus(milestone.completionState, new Set(["not started", "in progress", "complete", "blocked"]), `${label}.completionState`, errors);
+    validateStatus(milestone.completionState, COMPLETION_STATES, `${label}.completionState`, errors);
+    if (milestone.subItems !== undefined) {
+      validateSubItems(milestone.subItems, `${label}.subItems`, checkpointIds, errors);
+    }
     validateReferences(milestone.associatedNodeIds, nodeIds, `${label}.associatedNodeIds`, errors);
     validateReferences(milestone.associatedEdgeIds, edgeIds, `${label}.associatedEdgeIds`, errors);
     validateStatus(milestone.verificationStatus, VERIFICATION_STATUSES, `${label}.verificationStatus`, errors);
