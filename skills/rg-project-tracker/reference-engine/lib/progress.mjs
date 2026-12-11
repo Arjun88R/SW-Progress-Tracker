@@ -1,5 +1,13 @@
-// Percentages count explicit checkpoints, never guesses from status labels.
+export function checkpointSubItemProgress(milestone) {
+  const subItems = milestone?.subItems;
+  if (!subItems?.length) return null;
+  const required = subItems.filter((item) => item.countsTowardProgress !== false);
+  return { complete: required.filter((item) => item.status === "complete").length, total: required.length };
+}
+
 export function checkpointComplete(milestone) {
+  const subItems = checkpointSubItemProgress(milestone);
+  if (subItems?.total) return subItems.complete === subItems.total;
   return milestone?.completionState === "complete" &&
     milestone.verificationStatus === "passed" &&
     Boolean(milestone.verificationScope?.trim()) &&

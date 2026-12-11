@@ -1,12 +1,13 @@
 export function checkpointSubItemProgress(milestone) {
   const subItems = milestone?.subItems;
   if (!subItems?.length) return null;
-  return { complete: subItems.filter((item) => item.status === "complete").length, total: subItems.length };
+  const required = subItems.filter((item) => item.countsTowardProgress !== false);
+  return { complete: required.filter((item) => item.status === "complete").length, total: required.length };
 }
 
 export function checkpointComplete(milestone) {
   const subItems = checkpointSubItemProgress(milestone);
-  if (subItems) return subItems.complete === subItems.total;
+  if (subItems?.total) return subItems.complete === subItems.total;
   return milestone?.completionState === "complete" &&
     milestone.verificationStatus === "passed" &&
     Boolean(milestone.verificationScope?.trim()) &&

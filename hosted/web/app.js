@@ -206,7 +206,7 @@ function renderOverall() {
 }
 
 function checkpointState(m, subItems) {
-  if (subItems) return subItems.complete === subItems.total
+  if (subItems?.total) return subItems.complete === subItems.total
     ? ["complete", "✓", "Done"] : ["pending", "", "Sub-items incomplete"];
   if (checkpointComplete(m)) return ["complete", "✓", "Done"];
   if (m.verificationStatus === "requires retesting") return ["retest", "↻", "Needs retest"];
@@ -214,16 +214,28 @@ function checkpointState(m, subItems) {
   return ["pending", "", "To do"];
 }
 
-function checkpointSubItems(milestone, { complete, total }) {
-  const listId = `checkpoint-sub-items-${escapeHtml(milestone.id)}`;
-  return `
-    <div class="checkpoint-sub-items">
-      <button type="button" aria-expanded="false" aria-controls="${listId}" data-sub-items-toggle
-        aria-label="Sub-items for ${escapeHtml(milestone.name)}, ${complete} of ${total} done">Sub-items · ${complete}/${total} done</button>
-      <ul id="${listId}" hidden>${milestone.subItems.map((item) => `
-        <li><span>${escapeHtml(item.label)}</span><strong>${escapeHtml(item.status)}</strong></li>`).join("")}
-      </ul>
-    </div>`;
+function checkpointSubItems(milestone) {
+  return `<ul class="checkpoint-sub-items">${milestone.subItems.map((item) => `
+    <li><span>${escapeHtml(item.label)}</span><strong>${item.countsTowardProgress === false ? "Info · " : ""}${escapeHtml(item.status)}</strong></li>`).join("")}</ul>`;
+}
+
+function groupedCheckpointList(progress, groups) {
+  if (!groups?.length) return checkpointList(progress);
+  const used = new Set();
+  const grouped = groups.map((group) => {
+    const ids = new Set(group.milestoneIds);
+    const milestones = progress.milestones.filter((item) => ids.has(item.id) && !used.has(item.id));
+    if (!milestones.length) return "";
+    milestones.forEach((item) => used.add(item.id));
+    const done = milestones.filter(checkpointComplete).length;
+    const label = escapeHtml(group.label);
+    return `<details class="checkpoint-group"><summary><span class="checkpoint-group-label">${label}</span>
+      <span class="count">${done} of ${milestones.length} done</span>
+      <progress value="${done}" max="${milestones.length}" aria-label="${label} progress"></progress></summary>
+      ${checkpointList({ milestones })}</details>`;
+  }).join("");
+  const remaining = progress.milestones.filter((item) => !used.has(item.id));
+  return grouped + (remaining.length ? checkpointList({ milestones: remaining }) : "");
 }
 
 function checkpointList(progress) {
@@ -235,12 +247,12 @@ function checkpointList(progress) {
     <li class="${kind}${subItems ? " has-sub-items" : ""}">
       ${subItems ? "" : `<input class="checkpoint-toggle" type="checkbox" data-checkpoint="${escapeHtml(m.id)}" ${checkpointComplete(m) ? "checked" : ""}
         aria-label="${escapeHtml(m.name)}: complete and passed" title="${checkpointComplete(m) ? "Uncheck to reopen; previous evidence is kept" : "Record a result and mark complete"}">`}
-      <details><summary>${escapeHtml(m.name)} <span class="checkpoint-status">${label}</span></summary><p>${escapeHtml(m.expectedOutcome)}</p>
+      <details${subItems ? ' class="checkpoint-branch"' : ""}><summary>${escapeHtml(m.name)} <span class="checkpoint-status">${subItems?.total ? `${subItems.complete}/${subItems.total} done · ` : subItems ? "Details · " : ""}${label}</span></summary>
+        ${subItems ? checkpointSubItems(m) : ""}<p>${escapeHtml(m.expectedOutcome)}</p>
         ${m.verificationScope ? `<p><strong>Scope:</strong> ${escapeHtml(m.verificationScope)}</p>` : ""}
         ${m.result ? `<p class="checkpoint-result"><strong>Result:</strong> ${escapeHtml(m.result)}</p>` : ""}
         ${m.evidenceRefs.length ? `<p class="evidence-path">Evidence: ${m.evidenceRefs.map(escapeHtml).join(", ")}</p>` : ""}
       </details>
-      ${subItems ? checkpointSubItems(m, subItems) : ""}
     </li>`;
   }).join("")}</ul>`;
 }
@@ -274,7 +286,7 @@ function blockSummary(node) {
     <div style="margin-top:10px">${statusBadge(node)}</div>
     <div class="next-step"><h3>Next step</h3><p>${escapeHtml(node.nextAction)}</p></div>
     ${blockers.length ? `<p class="decision-note">⚑ ${plural(blockers.length, "open decision")} may hold up related work. Independent code can still proceed.</p>` : ""}
-    ${informational ? "" : `<details class="section-details" open><summary>Completion checklist <span class="count">${done}/${progress.milestones.length}</span></summary><p class="muted checklist-help">Tick to record a passed check. Untick to reopen it. Save to keep changes.</p>${checkpointList(progress)}</details>`}
+    ${informational ? "" : `<details class="section-details" open><summary>Completion checklist <span class="count">${done}/${progress.milestones.length}</span></summary><p class="muted checklist-help">Tick to record a passed check. Untick to reopen it. Save to keep changes.</p>${groupedCheckpointList(progress, node.progress?.groups)}</details>`}
     ${blockers.length ? `<details class="section-details" open><summary>Open decisions <span class="count">${blockers.length}</span></summary>${linkedCards(blockers)}</details>` : ""}
     <details class="section-details"><summary>Connections <span class="count">${connections}</span></summary>${connectionCards(node.id)}</details>`;
 }
@@ -979,14 +991,6 @@ function renderDetail() {
   });
   detail.querySelector("#record-form")?.addEventListener("submit", applyRecordForm);
   detail.querySelector("#remove-record")?.addEventListener("click", removeSelected);
-  detail.querySelectorAll("[data-sub-items-toggle]").forEach((button) => {
-    const list = document.getElementById(button.getAttribute("aria-controls"));
-    button.addEventListener("click", () => {
-      const expanded = list.hidden;
-      list.hidden = !expanded;
-      button.setAttribute("aria-expanded", String(expanded));
-    });
-  });
   detail.querySelectorAll("[data-checkpoint]").forEach((checkbox) => {
     checkbox.addEventListener("change", () => {
       const milestone = recordById("milestones", checkbox.dataset.checkpoint);

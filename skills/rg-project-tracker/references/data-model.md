@@ -80,3 +80,20 @@ selection and editing. The canvas legend appears automatically when
 typed arrows exist; optional `layout.legend: {x,y}` uses nonnegative
 diagram coordinates. Drag it, or focus it and use the arrow keys, then
 save the layout. The legend has no effect on checklist progress.
+
+### In-tile sections and checking modes
+
+Use optional `node.progress.groups` for collapsible headings inside a tile, not new
+diagram nodes or extra milestones. A group has a unique lowercase `id`, a
+human-readable `label`, and a nonempty `milestoneIds` list drawn from that tile's
+progress plan. Put each milestone in at most one group. Rows not assigned to a
+group stay in the list, and a tile with no groups stays flat. The section header
+shows the count and bar, but contributes no work to the tile or overall total.
+
+A checklist row can have one level of `subItems`; expand the main row to see
+them. Required children count by default; use `countsTowardProgress: false` only
+for a clearly labeled informational result, such as an unsupported or
+unverified editor mode that is outside the approved qualification scope. Keep
+saved-file, live-editor, build, and fixture evidence distinct. An informational
+row must never claim a pass. It neither grants nor blocks credit; if all children
+are informational, the parent's normal evidence-based score applies.

@@ -302,6 +302,19 @@
             },
             "milestoneIds": {
               "$ref": "#/$defs/idArray"
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "label", "milestoneIds"],
+                "properties": {
+                  "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+                  "label": { "type": "string", "pattern": "\\S" },
+                  "milestoneIds": { "$ref": "#/$defs/idArray", "minItems": 1 }
+                }
+              }
             }
           }
         },
@@ -587,6 +600,7 @@
       "additionalProperties": false,
       "required": ["id", "label", "status"],
       "properties": {
+        "countsTowardProgress": { "type": "boolean" },
         "id": {
           "$ref": "#/$defs/id"
         },

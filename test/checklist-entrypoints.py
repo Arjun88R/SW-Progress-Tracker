@@ -30,6 +30,12 @@ def make_fixture(flat):
     data["milestones"][1]["subItems"] = [
         {"id": "send-command", "label": "Send command", "status": "complete"},
         {"id": "verify-response", "label": "Verify response", "status": "complete"},
+        {"id": "informational-mode", "label": "Live mode not verified", "status": "not started", "countsTowardProgress": False},
+    ]
+    parser = next(node for node in data["nodes"] if node["name"] == "Command Parser")
+    first, second = parser["progress"]["milestoneIds"]
+    parser["progress"]["groups"] = [
+        {"id": "parser-checks", "label": "Parser checks", "milestoneIds": [first, second]},
     ]
     return data
 
@@ -128,32 +134,35 @@ def test_browser(browser, origin, data):
         expect(page.locator(".progress-caption")).to_contain_text("1 of 4 checkpoints")
         rows = page.locator(".checkpoint-list > li")
         mixed, complete = rows.nth(0), rows.nth(1)
-        expect(mixed.locator(".checkpoint-status")).to_have_text("Sub-items incomplete")
-        expect(complete.locator(".checkpoint-status")).to_have_text("Done")
-        mixed_toggle = mixed.get_by_role("button", name="Sub-items for", exact=False)
-        complete_toggle = complete.get_by_role("button", name="Sub-items for", exact=False)
-        expect(mixed_toggle).to_have_text("Sub-items · 1/2 done")
-        expect(complete_toggle).to_have_text("Sub-items · 2/2 done")
-        children = page.locator(f'[id="{mixed_toggle.get_attribute("aria-controls")}"]')
-        expect(children).to_be_hidden()
-        expect(mixed_toggle).to_have_attribute("aria-expanded", "false")
-
-        mixed.locator("summary").focus()
-        page.keyboard.press("Tab")
-        expect(mixed_toggle).to_be_focused()
+        group = page.locator(".checkpoint-group")
+        group_title = group.locator(":scope > summary")
+        expect(group_title).to_contain_text("Parser checks")
+        expect(group_title).to_contain_text("1 of 2 done")
+        expect(group_title.locator("progress")).to_have_attribute("value", "1")
+        expect(group.locator(".checkpoint-list")).to_be_hidden()
+        page.set_viewport_size({"width": 390, "height": 844})
+        group_title.focus()
         page.keyboard.press("Enter")
-        expect(mixed_toggle).to_have_attribute("aria-expanded", "true")
+        expect(mixed.locator(".checkpoint-status")).to_have_text("1/2 done · Sub-items incomplete")
+        expect(complete.locator(".checkpoint-status")).to_have_text("2/2 done · Done")
+        toggle = mixed.locator(".checkpoint-branch > summary")
+        children = mixed.locator(".checkpoint-sub-items")
+        expect(children).to_be_hidden()
+        toggle.focus()
+        page.keyboard.press("Enter")
         expect(children.get_by_text(LABEL, exact=True)).to_be_visible()
         expect(children.get_by_text("blocked", exact=True)).to_be_visible()
         expect(children.locator("img")).to_have_count(0)
-        expect(complete_toggle).to_have_attribute("aria-expanded", "false")
-        page.keyboard.press("Space")
-        expect(mixed_toggle).to_have_attribute("aria-expanded", "false")
+        expect(complete.locator(".checkpoint-sub-items")).to_be_hidden()
+        page.keyboard.press("Enter")
         expect(children).to_be_hidden()
+        group_title.click()
+        expect(group.locator(".checkpoint-list")).to_be_hidden()
+        page.set_viewport_size({"width": 1440, "height": 900})
 
         page.get_by_role("button", name="Radio Link:", exact=False).click()
         flat = page.locator(".checkpoint-list")
-        expect(flat.get_by_role("button", name="Sub-items for", exact=False)).to_have_count(0)
+        expect(flat.locator(".checkpoint-branch, .checkpoint-group")).to_have_count(0)
         flat.get_by_role("checkbox").click()
         expect(page.get_by_role("dialog")).to_be_visible()
         expect(page.locator("#save")).to_be_disabled()
@@ -168,7 +177,7 @@ if __name__ == "__main__":
     test_schema(flat, data)
     print("PASS JSON Schema accepts flat and sub-item rows and rejects malformed children", flush=True)
     with local_tracker(data) as origin, sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
+        browser = playwright.chromium.launch(executable_path=os.getenv("TRACKER_TEST_CHROMIUM") or None)
         try:
             test_browser(browser, origin, data)
             print("PASS local server and checklist browser entrypoint", flush=True)

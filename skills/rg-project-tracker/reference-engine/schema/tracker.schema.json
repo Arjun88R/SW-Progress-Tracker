@@ -302,6 +302,19 @@
             },
             "milestoneIds": {
               "$ref": "#/$defs/idArray"
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "label", "milestoneIds"],
+                "properties": {
+                  "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+                  "label": { "type": "string", "pattern": "\\S" },
+                  "milestoneIds": { "$ref": "#/$defs/idArray", "minItems": 1 }
+                }
+              }
             }
           }
         },
@@ -574,6 +587,32 @@
         }
       }
     },
+    "completionState": {
+      "enum": [
+        "not started",
+        "in progress",
+        "complete",
+        "blocked"
+      ]
+    },
+    "milestoneSubItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "status"],
+      "properties": {
+        "countsTowardProgress": { "type": "boolean" },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "status": {
+          "$ref": "#/$defs/completionState"
+        }
+      }
+    },
     "milestone": {
       "type": "object",
       "additionalProperties": false,
@@ -610,12 +649,14 @@
           "minLength": 1
         },
         "completionState": {
-          "enum": [
-            "not started",
-            "in progress",
-            "complete",
-            "blocked"
-          ]
+          "$ref": "#/$defs/completionState"
+        },
+        "subItems": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/milestoneSubItem"
+          }
         },
         "verificationStatus": {
           "$ref": "#/$defs/verificationStatus"

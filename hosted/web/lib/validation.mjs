@@ -108,9 +108,12 @@ function validateSubItems(subItems, label, checkpointIds, errors) {
     if (typeof item.label !== "string" || !item.label.trim()) {
       errors.push(`${entry}.label must be a non-empty string.`);
     }
+    if (item.countsTowardProgress !== undefined && typeof item.countsTowardProgress !== "boolean") {
+      errors.push(`${entry}.countsTowardProgress must be a boolean.`);
+    }
     validateStatus(item.status, COMPLETION_STATES, `${entry}.status`, errors);
     for (const field of Object.keys(item)) {
-      if (!["id", "label", "status"].includes(field)) {
+      if (!["id", "label", "status", "countsTowardProgress"].includes(field)) {
         errors.push(`${entry} has unsupported field '${field}'.`);
       }
     }
@@ -188,6 +191,27 @@ export function validateTracker(data) {
       } else {
         validateStatus(node.progress.scope, new Set(["v1", "later", "undecided"]), `${label}.progress.scope`, errors);
         validateReferences(node.progress.milestoneIds, milestoneIds, `${label}.progress.milestoneIds`, errors);
+        if (node.progress.groups !== undefined) {
+          const groups = node.progress.groups;
+          const where = `${label}.progress.groups`;
+          const ids = new Set();
+          const assigned = new Set();
+          const available = new Set(asArray(node.progress.milestoneIds));
+          if (!Array.isArray(groups)) errors.push(`${where} must be an array.`);
+          else for (const [index, group] of groups.entries()) {
+            const location = `${where}[${index}]`;
+            if (!isObject(group)) { errors.push(`${location} must be an object.`); continue; }
+            if (Object.keys(group).some((key) => !["id", "label", "milestoneIds"].includes(key))) errors.push(`${location} has unsupported fields.`);
+            if (typeof group.id !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(group.id) || ids.has(group.id)) errors.push(`${location}.id must be a unique lowercase identifier.`);
+            ids.add(group.id);
+            if (typeof group.label !== "string" || !group.label.trim()) errors.push(`${location}.label must be nonempty.`);
+            if (!Array.isArray(group.milestoneIds) || !group.milestoneIds.length) errors.push(`${location}.milestoneIds must be a nonempty array.`);
+            for (const id of asArray(group.milestoneIds)) {
+              if (!available.has(id) || assigned.has(id)) errors.push(`${location} references an unknown or already grouped checkpoint '${id}'.`);
+              assigned.add(id);
+            }
+          }
+        }
         for (const id of asArray(node.progress.milestoneIds)) {
           const milestone = milestones.find((item) => item?.id === id);
           if (milestone && !asArray(milestone.associatedNodeIds).includes(node.id)) {

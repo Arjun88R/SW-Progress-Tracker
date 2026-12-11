@@ -32,6 +32,7 @@ const SOURCE_APPROVAL_STATUSES = new Set([
 ]);
 
 const ID_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const COMPLETION_STATES = new Set(["not started", "in progress", "complete", "blocked"]);
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -87,6 +88,35 @@ function validateReferences(values, validIds, label, errors) {
 function validateStatus(value, allowed, label, errors) {
   if (!allowed.has(value)) {
     errors.push(`${label} has unsupported value '${String(value)}'.`);
+  }
+}
+
+function validateSubItems(subItems, label, checkpointIds, errors) {
+  if (!Array.isArray(subItems)) {
+    errors.push(`${label} must be an array.`);
+    return;
+  }
+  for (const id of validateIds(subItems, label, errors)) {
+    if (checkpointIds.has(id)) {
+      errors.push(`${label} contains duplicate checkpoint id '${id}'.`);
+    }
+    checkpointIds.add(id);
+  }
+  for (const [index, item] of subItems.entries()) {
+    if (!isObject(item)) continue;
+    const entry = `${label}[${index}]`;
+    if (typeof item.label !== "string" || !item.label.trim()) {
+      errors.push(`${entry}.label must be a non-empty string.`);
+    }
+    if (item.countsTowardProgress !== undefined && typeof item.countsTowardProgress !== "boolean") {
+      errors.push(`${entry}.countsTowardProgress must be a boolean.`);
+    }
+    validateStatus(item.status, COMPLETION_STATES, `${entry}.status`, errors);
+    for (const field of Object.keys(item)) {
+      if (!["id", "label", "status", "countsTowardProgress"].includes(field)) {
+        errors.push(`${entry} has unsupported field '${field}'.`);
+      }
+    }
   }
 }
 
@@ -161,6 +191,27 @@ export function validateTracker(data) {
       } else {
         validateStatus(node.progress.scope, new Set(["v1", "later", "undecided"]), `${label}.progress.scope`, errors);
         validateReferences(node.progress.milestoneIds, milestoneIds, `${label}.progress.milestoneIds`, errors);
+        if (node.progress.groups !== undefined) {
+          const groups = node.progress.groups;
+          const where = `${label}.progress.groups`;
+          const ids = new Set();
+          const assigned = new Set();
+          const available = new Set(asArray(node.progress.milestoneIds));
+          if (!Array.isArray(groups)) errors.push(`${where} must be an array.`);
+          else for (const [index, group] of groups.entries()) {
+            const location = `${where}[${index}]`;
+            if (!isObject(group)) { errors.push(`${location} must be an object.`); continue; }
+            if (Object.keys(group).some((key) => !["id", "label", "milestoneIds"].includes(key))) errors.push(`${location} has unsupported fields.`);
+            if (typeof group.id !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(group.id) || ids.has(group.id)) errors.push(`${location}.id must be a unique lowercase identifier.`);
+            ids.add(group.id);
+            if (typeof group.label !== "string" || !group.label.trim()) errors.push(`${location}.label must be nonempty.`);
+            if (!Array.isArray(group.milestoneIds) || !group.milestoneIds.length) errors.push(`${location}.milestoneIds must be a nonempty array.`);
+            for (const id of asArray(group.milestoneIds)) {
+              if (!available.has(id) || assigned.has(id)) errors.push(`${location} references an unknown or already grouped checkpoint '${id}'.`);
+              assigned.add(id);
+            }
+          }
+        }
         for (const id of asArray(node.progress.milestoneIds)) {
           const milestone = milestones.find((item) => item?.id === id);
           if (milestone && !asArray(milestone.associatedNodeIds).includes(node.id)) {
@@ -268,9 +319,13 @@ export function validateTracker(data) {
     if (typeof source.currentTarget !== "boolean") errors.push(`${label}.currentTarget must be boolean.`);
   }
 
+  const checkpointIds = new Set(milestoneIds);
   for (const milestone of milestones.filter(isObject)) {
     const label = `milestone '${milestone.id ?? "?"}'`;
-    validateStatus(milestone.completionState, new Set(["not started", "in progress", "complete", "blocked"]), `${label}.completionState`, errors);
+    validateStatus(milestone.completionState, COMPLETION_STATES, `${label}.completionState`, errors);
+    if (milestone.subItems !== undefined) {
+      validateSubItems(milestone.subItems, `${label}.subItems`, checkpointIds, errors);
+    }
     validateReferences(milestone.associatedNodeIds, nodeIds, `${label}.associatedNodeIds`, errors);
     validateReferences(milestone.associatedEdgeIds, edgeIds, `${label}.associatedEdgeIds`, errors);
     validateStatus(milestone.verificationStatus, VERIFICATION_STATUSES, `${label}.verificationStatus`, errors);
