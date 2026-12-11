@@ -24,6 +24,26 @@ for (const [name, progress] of [["local", localProgress], ["hosted", hostedProgr
     assert.deepEqual(scores(progress.overallProgress(data)), [1, 4, 25]);
   });
 
+  test(`${name}: editable children require new evidence, preserve history, and refuse Info`, () => {
+    const item = { id: "check-response", label: "Verify response", status: "not started" };
+    const date = "2026-12-11";
+    const details = { verificationScope: "Named fixture", result: "Response passed", evidenceRefs: ["test.log"] };
+    for (const [key, value] of [["verificationScope", " "], ["result", " "], ["evidenceRefs", []]]) {
+      assert.throws(() => progress.editCheckpointSubItem(item, "complete", { ...details, [key]: value }, date), /evidence reference/);
+    }
+    assert.throws(() => progress.editCheckpointSubItem({ ...item, countsTowardProgress: false }, "complete", details, date), /Informational/);
+    assert.throws(() => progress.editCheckpointSubItem(item, "bogus", details, date), /valid subtask status/);
+    const complete = progress.editCheckpointSubItem(item, "complete", details, date);
+    assert.equal(item.status, "not started");
+    assert.deepEqual(complete.manualEvidence, { ...details, lastMeaningfulUpdate: date });
+    const reopened = progress.editCheckpointSubItem(complete, "in progress", {}, date);
+    assert.equal(reopened.status, "in progress");
+    assert.deepEqual(reopened.manualEvidence, complete.manualEvidence);
+    const again = progress.editCheckpointSubItem(reopened, "complete", { ...details, result: "Passed again", evidenceRefs: ["new.log", "new.log"] }, date);
+    assert.deepEqual(again.manualEvidence.evidenceRefs, ["test.log", "new.log"]);
+    assert.match(again.manualEvidence.result, /Response passed/);
+  });
+
   test(`${name}: a shared parent earns one checkpoint when all sub-items finish`, () => {
     const data = structuredClone(example);
     const parent = data.milestones.find((milestone) => milestone.id === "milestone-core-slice");
@@ -69,6 +89,22 @@ for (const [name, validate] of [["local", validateLocal], ["hosted", validateHos
       [[{ ...subItems[0], id: other.id }], /duplicate checkpoint id/],
     ]) {
       parent.subItems = items;
+      assert.match(validate(data).errors.join("\n"), error);
+    }
+
+    const manualEvidence = { verificationScope: "Named fixture", result: "Response passed", evidenceRefs: ["test.log"], lastMeaningfulUpdate: "2026-12-11" };
+    parent.subItems = [{ ...subItems[0], manualEvidence }];
+    assert.deepEqual(validate(data).errors, []);
+    for (const [value, error] of [
+      [null, /manualEvidence must be an object/],
+      [{ ...manualEvidence, verificationScope: "" }, /verificationScope must be a non-empty/],
+      [{ ...manualEvidence, result: "" }, /result must be a non-empty/],
+      [{ ...manualEvidence, evidenceRefs: [] }, /evidenceRefs must contain/],
+      [{ ...manualEvidence, evidenceRefs: ["a", "a"] }, /evidenceRefs must contain/],
+      [{ ...manualEvidence, lastMeaningfulUpdate: "yesterday" }, /lastMeaningfulUpdate must be a date/],
+      [{ ...manualEvidence, extra: true }, /unsupported field 'extra'/],
+    ]) {
+      parent.subItems = [{ ...subItems[0], manualEvidence: value }];
       assert.match(validate(data).errors.join("\n"), error);
     }
 

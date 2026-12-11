@@ -91,6 +91,32 @@ function validateStatus(value, allowed, label, errors) {
   }
 }
 
+
+function validateSubtaskEvidence(evidence, label, errors) {
+  if (!isObject(evidence)) {
+    errors.push(`${label} must be an object.`);
+    return;
+  }
+  for (const field of Object.keys(evidence)) {
+    if (!["verificationScope", "result", "evidenceRefs", "lastMeaningfulUpdate"].includes(field)) {
+      errors.push(`${label} has unsupported field '${field}'.`);
+    }
+  }
+  for (const field of ["verificationScope", "result"]) {
+    if (typeof evidence[field] !== "string" || !evidence[field].trim()) {
+      errors.push(`${label}.${field} must be a non-empty string.`);
+    }
+  }
+  if (!Array.isArray(evidence.evidenceRefs) || !evidence.evidenceRefs.length ||
+      evidence.evidenceRefs.some((ref) => typeof ref !== "string" || !ref.trim()) ||
+      new Set(evidence.evidenceRefs).size !== evidence.evidenceRefs.length) {
+    errors.push(`${label}.evidenceRefs must contain unique non-empty strings.`);
+  }
+  if (typeof evidence.lastMeaningfulUpdate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(evidence.lastMeaningfulUpdate)) {
+    errors.push(`${label}.lastMeaningfulUpdate must be a date (YYYY-MM-DD).`);
+  }
+}
+
 function validateSubItems(subItems, label, checkpointIds, errors) {
   if (!Array.isArray(subItems)) {
     errors.push(`${label} must be an array.`);
@@ -112,8 +138,9 @@ function validateSubItems(subItems, label, checkpointIds, errors) {
       errors.push(`${entry}.countsTowardProgress must be a boolean.`);
     }
     validateStatus(item.status, COMPLETION_STATES, `${entry}.status`, errors);
+    if (item.manualEvidence !== undefined) validateSubtaskEvidence(item.manualEvidence, `${entry}.manualEvidence`, errors);
     for (const field of Object.keys(item)) {
-      if (!["id", "label", "status", "countsTowardProgress"].includes(field)) {
+      if (!["id", "label", "status", "countsTowardProgress", "manualEvidence"].includes(field)) {
         errors.push(`${entry} has unsupported field '${field}'.`);
       }
     }

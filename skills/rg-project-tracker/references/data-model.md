@@ -97,3 +97,14 @@ unverified editor mode that is outside the approved qualification scope. Keep
 saved-file, live-editor, build, and fixture evidence distinct. An informational
 row must never claim a pass. It neither grants nor blocks credit; if all children
 are informational, the parent's normal evidence-based score applies.
+
+Scoring sub-items show a square status indicator and a plain-text status. A
+tap opens the subtask editor; it never toggles approval directly. To set
+`complete`, record what was checked, the observed result, and evidence
+references. Apply stages the change in the draft, and the main Save persists it.
+Informational rows have no status control. Existing imported children without
+manual evidence remain valid. A manual completion may record optional
+`manualEvidence` with `verificationScope`, `result`, `evidenceRefs`, and
+`lastMeaningfulUpdate`; reopening keeps that evidence, and a new completion
+adds a fresh result and retains previous references. Children do not add separate
+checkpoints to the tile or overall score.

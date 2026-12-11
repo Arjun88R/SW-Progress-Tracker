@@ -26,6 +26,7 @@ def make_fixture(flat):
     data["milestones"][0]["subItems"] = [
         {"id": "parse-command", "label": LABEL, "status": "complete"},
         {"id": "parse-error", "label": "Handle parse error", "status": "blocked"},
+        {"id": "parse-adapter", "label": "Offline adapter note", "status": "not started", "countsTowardProgress": False},
     ]
     data["milestones"][1]["subItems"] = [
         {"id": "send-command", "label": "Send command", "status": "complete"},
@@ -47,6 +48,15 @@ def test_schema(flat, data):
     validator.validate(flat)
     validator.validate(data)
     child = data["milestones"][0]["subItems"][0]
+    manual = {
+        "verificationScope": "Approved parser fixture",
+        "result": "Malformed command was rejected",
+        "evidenceRefs": ["fixture.log"],
+        "lastMeaningfulUpdate": "2026-12-11",
+    }
+    recorded = deepcopy(data)
+    recorded["milestones"][0]["subItems"][0]["manualEvidence"] = manual
+    validator.validate(recorded)
     for items in [
         None,
         [dict(child, subItems=[])],
@@ -55,6 +65,10 @@ def test_schema(flat, data):
         [dict(child, id=None)],
         [{"label": child["label"], "status": child["status"]}],
         [child, child],
+        [dict(child, manualEvidence=dict(manual, result=" "))],
+        [dict(child, manualEvidence=dict(manual, evidenceRefs=[]))],
+        [dict(child, manualEvidence=dict(manual, evidenceRefs=["fixture.log", "fixture.log"]))],
+        [dict(child, manualEvidence=dict(manual, lastMeaningfulUpdate="yesterday"))],
     ]:
         invalid = deepcopy(data)
         invalid["milestones"][0]["subItems"] = items
@@ -96,9 +110,13 @@ def test_browser(browser, origin, data):
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     prefix = "/p/offline" if origin == HOSTED_ORIGIN else ""
     errors = []
+    saved_updates = []
+    backing = deepcopy(data)
+    version = "offline"
     page.on("pageerror", lambda error: errors.append(str(error)))
 
     def route(request):
+        nonlocal version, backing
         url = urlparse(request.request.url)
         if f"{url.scheme}://{url.netloc}" != origin:
             return request.abort()
@@ -106,9 +124,17 @@ def test_browser(browser, origin, data):
             return request.continue_()
         path = url.path.removeprefix(prefix)
         if path == "/api/tracker":
-            return request.fulfill(json={"data": data, "revision": "offline"})
+            if request.request.method == "PUT":
+                update = request.request.post_data_json
+                assert update["baseRevision"] == version
+                backing = deepcopy(update["data"])
+                version = "offline-saved"
+                return request.fulfill(json={"revision": version})
+            return request.fulfill(json={"data": backing, "revision": version})
         if path == "/api/revision":
-            return request.fulfill(json={"revision": "offline"})
+            return request.fulfill(json={"revision": version})
+        if path == "/api/validate":
+            return request.fulfill(json={"valid": True, "warnings": [], "errors": []})
         assets = {
             "/index.html": "text/html",
             "/app.js": "text/javascript",
@@ -122,6 +148,8 @@ def test_browser(browser, origin, data):
 
     try:
         page.route("**/*", route)
+        page.on("request", lambda request: saved_updates.append(request.post_data_json)
+                if request.method == "PUT" and urlparse(request.url).path.endswith("/api/tracker") else None)
         page.goto(f"{origin}{prefix}/index.html")
         if not prefix:
             invalid = deepcopy(data)
@@ -154,6 +182,73 @@ def test_browser(browser, origin, data):
         expect(children.get_by_text("blocked", exact=True)).to_be_visible()
         expect(children.locator("img")).to_have_count(0)
         expect(complete.locator(".checkpoint-sub-items")).to_be_hidden()
+
+        row = children.locator('[data-subtask="parse-error"]')
+        expect(children.locator(".subtask-indicator.checked")).to_have_text("✓")
+        expect(row.locator(".subtask-indicator.blocked")).to_have_text("!")
+        expect(children.locator(".subtask-info")).to_contain_text("Info · not started")
+        expect(children.locator(".subtask-info button, .subtask-info .subtask-indicator")).to_have_count(0)
+        expect(row).to_have_attribute("aria-haspopup", "dialog")
+
+        row.focus()
+        page.keyboard.press("Enter")
+        dialog = page.locator("#subtask-dialog")
+        status = dialog.get_by_label("Status")
+        apply_draft = dialog.get_by_role("button", name="Apply to draft")
+        expect(dialog).to_be_visible()
+        expect(status).to_have_value("blocked")
+        status.select_option("in progress")
+        dialog.get_by_role("button", name="Cancel").click()
+        expect(row).to_be_focused()
+        expect(row.locator(".subtask-indicator.blocked")).to_have_count(1)
+        expect(page.locator("#save")).to_be_disabled()
+        assert saved_updates == []
+
+        row.click()
+        status.select_option("in progress")
+        apply_draft.click()
+        expect(row.locator(".subtask-indicator.mixed")).to_have_text("−")
+        expect(page.locator("#save")).to_be_enabled()
+        expect(group_title).to_contain_text("1 of 2 done")
+        row.click()
+        status.select_option("not started")
+        apply_draft.click()
+        expect(row.locator(".subtask-indicator.empty")).to_have_text("")
+        assert saved_updates == []
+
+        row.click()
+        status.select_option("complete")
+        apply_draft.click()
+        expect(dialog).to_be_visible()
+        expect(dialog.get_by_label("What was checked?")).to_have_value("")
+        dialog.get_by_label("What was checked?").fill("Parser fixture")
+        dialog.get_by_label("What happened?").fill(" ")
+        dialog.get_by_label("Evidence references (one per line)").fill("test.log")
+        apply_draft.click()
+        expect(dialog.get_by_role("alert")).to_contain_text("result")
+        expect(dialog).to_be_visible()
+        dialog.get_by_label("What happened?").fill("Malformed command rejected")
+        apply_draft.click()
+        expect(dialog).to_be_hidden()
+        expect(row.locator(".subtask-indicator.checked")).to_have_text("✓")
+        expect(row).to_contain_text("complete")
+        expect(group_title).to_contain_text("2 of 2 done")
+        expect(page.locator(".block-progress")).to_contain_text("2 of 2 checkpoints complete")
+        expect(page.locator(".progress-caption")).to_contain_text("2 of 4 checkpoints")
+        assert saved_updates == []
+
+        page.locator("#save").click()
+        expect(page.locator("#save-state")).to_have_text("Changes saved")
+        assert len(saved_updates) == 1
+        saved = saved_updates[0]["data"]["milestones"][0]["subItems"][1]
+        assert saved["status"] == "complete" and saved["manualEvidence"]["evidenceRefs"] == ["test.log"]
+        if not prefix:
+            persisted = page.request.get(f"{origin}/api/tracker").json()
+            assert persisted["data"]["milestones"][0]["subItems"][1] == saved
+        else:
+            assert backing["milestones"][0]["subItems"][1] == saved
+
+        toggle.focus()
         page.keyboard.press("Enter")
         expect(children).to_be_hidden()
         group_title.click()

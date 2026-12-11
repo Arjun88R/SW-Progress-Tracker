@@ -94,6 +94,41 @@
         </div>
       </form>
     </dialog>
+    <dialog id="subtask-dialog" aria-labelledby="subtask-title" aria-describedby="subtask-description">
+      <form id="subtask-form">
+        <h2 id="subtask-title">Edit subtask</h2>
+        <p id="subtask-description"></p>
+        <div class="field">
+          <label for="subtask-status">Status</label>
+          <select id="subtask-status" name="status">
+            <option value="not started">Not started</option>
+            <option value="in progress">In progress</option>
+            <option value="blocked">Blocked</option>
+            <option value="complete">Complete</option>
+          </select>
+        </div>
+        <fieldset id="subtask-evidence-fields" hidden disabled>
+          <legend>Evidence required to mark complete</legend>
+          <div class="field">
+            <label for="subtask-scope">What was checked?</label>
+            <textarea id="subtask-scope" name="verificationScope" required></textarea>
+          </div>
+          <div class="field">
+            <label for="subtask-result">What happened?</label>
+            <textarea id="subtask-result" name="result" required></textarea>
+          </div>
+          <div class="field">
+            <label for="subtask-evidence">Evidence references (one per line)</label>
+            <textarea id="subtask-evidence" name="evidenceRefs" required></textarea>
+          </div>
+        </fieldset>
+        <p id="subtask-error" class="checkpoint-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button id="subtask-cancel" type="button">Cancel</button>
+          <button type="submit" class="primary">Apply to draft</button>
+        </div>
+      </form>
+    </dialog>
     <script type="module" src="/app.js"></script>
   </body>
 </html>

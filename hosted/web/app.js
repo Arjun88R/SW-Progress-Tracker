@@ -1,4 +1,4 @@
-import { blockProgress, groupProgress, overallProgress, progressLabel, checkpointComplete, checkpointSubItemProgress, completeCheckpoint, reopenCheckpoint, developmentLabel, verificationLabel } from "./lib/progress.mjs";
+import { blockProgress, groupProgress, overallProgress, progressLabel, checkpointComplete, checkpointSubItemProgress, editCheckpointSubItem, completeCheckpoint, reopenCheckpoint, developmentLabel, verificationLabel } from "./lib/progress.mjs";
 
 const svg = document.querySelector("#graph");
 const detail = document.querySelector("#detail");
@@ -8,6 +8,9 @@ const notice = document.querySelector("#notice");
 const checkpointDialog = document.querySelector("#checkpoint-dialog");
 const checkpointForm = document.querySelector("#checkpoint-form");
 let editingCheckpointId = null;
+const subtaskDialog = document.querySelector("#subtask-dialog");
+const subtaskForm = document.querySelector("#subtask-form");
+let editingSubtask = null;
 
 const NODE_WIDTH = 200;
 const NODE_HEIGHT = 108;
@@ -214,9 +217,31 @@ function checkpointState(m, subItems) {
   return ["pending", "", "To do"];
 }
 
+const subtaskIndicators = {
+  "not started": ["empty", ""],
+  "in progress": ["mixed", "−"],
+  complete: ["checked", "✓"],
+  blocked: ["blocked", "!"],
+};
+
 function checkpointSubItems(milestone) {
-  return `<ul class="checkpoint-sub-items">${milestone.subItems.map((item) => `
-    <li><span>${escapeHtml(item.label)}</span><strong>${item.countsTowardProgress === false ? "Info · " : ""}${escapeHtml(item.status)}</strong></li>`).join("")}</ul>`;
+  return `<ul class="checkpoint-sub-items">${milestone.subItems.map((item) => {
+    const label = escapeHtml(item.label);
+    const status = escapeHtml(item.status);
+    if (item.countsTowardProgress === false) {
+      return `<li class="subtask-info"><span>${label}</span><strong>Info · ${status}</strong></li>`;
+    }
+    const [kind, symbol] = subtaskIndicators[item.status] ?? subtaskIndicators["not started"];
+    const evidence = item.manualEvidence;
+    return `<li class="subtask-row"><button type="button" class="subtask-edit" data-parent-checkpoint="${escapeHtml(milestone.id)}"
+      data-subtask="${escapeHtml(item.id)}" aria-haspopup="dialog" aria-label="Edit subtask: ${label} (status: ${status})">
+      <span class="subtask-indicator ${kind}" aria-hidden="true">${symbol}</span><span>${label}</span><strong>${status}</strong></button>
+      ${evidence ? `<details class="subtask-record" data-checklist-disclosure="subtask-evidence:${escapeHtml(item.id)}"><summary>Recorded evidence</summary>
+        <p><strong>Scope:</strong> ${escapeHtml(evidence.verificationScope)}</p>
+        <p><strong>Result:</strong> ${escapeHtml(evidence.result)}</p>
+        <p class="evidence-path"><strong>References:</strong> ${evidence.evidenceRefs.map(escapeHtml).join(", ")}</p>
+      </details>` : ""}</li>`;
+  }).join("")}</ul>`;
 }
 
 function groupedCheckpointList(progress, groups) {
@@ -229,7 +254,7 @@ function groupedCheckpointList(progress, groups) {
     milestones.forEach((item) => used.add(item.id));
     const done = milestones.filter(checkpointComplete).length;
     const label = escapeHtml(group.label);
-    return `<details class="checkpoint-group"><summary><span class="checkpoint-group-label">${label}</span>
+    return `<details class="checkpoint-group" data-checklist-disclosure="group:${escapeHtml(group.id)}"><summary><span class="checkpoint-group-label">${label}</span>
       <span class="count">${done} of ${milestones.length} done</span>
       <progress value="${done}" max="${milestones.length}" aria-label="${label} progress"></progress></summary>
       ${checkpointList({ milestones })}</details>`;
@@ -247,7 +272,7 @@ function checkpointList(progress) {
     <li class="${kind}${subItems ? " has-sub-items" : ""}">
       ${subItems ? "" : `<input class="checkpoint-toggle" type="checkbox" data-checkpoint="${escapeHtml(m.id)}" ${checkpointComplete(m) ? "checked" : ""}
         aria-label="${escapeHtml(m.name)}: complete and passed" title="${checkpointComplete(m) ? "Uncheck to reopen; previous evidence is kept" : "Record a result and mark complete"}">`}
-      <details${subItems ? ' class="checkpoint-branch"' : ""}><summary>${escapeHtml(m.name)} <span class="checkpoint-status">${subItems?.total ? `${subItems.complete}/${subItems.total} done · ` : subItems ? "Details · " : ""}${label}</span></summary>
+      <details${subItems ? ` class="checkpoint-branch" data-checklist-disclosure="row:${escapeHtml(m.id)}"` : ""}><summary>${escapeHtml(m.name)} <span class="checkpoint-status">${subItems?.total ? `${subItems.complete}/${subItems.total} done · ` : subItems ? "Details · " : ""}${label}</span></summary>
         ${subItems ? checkpointSubItems(m) : ""}<p>${escapeHtml(m.expectedOutcome)}</p>
         ${m.verificationScope ? `<p><strong>Scope:</strong> ${escapeHtml(m.verificationScope)}</p>` : ""}
         ${m.result ? `<p class="checkpoint-result"><strong>Result:</strong> ${escapeHtml(m.result)}</p>` : ""}
@@ -952,6 +977,8 @@ function renderDetail() {
   if (!state.data) return;
   const scrollTop = detail.parentElement.scrollTop;
   const sameRecord = state.lastRendered && state.selected && state.lastRendered.type === state.selected.type && state.lastRendered.id === state.selected.id;
+  const disclosures = sameRecord ? new Set([...detail.querySelectorAll("details[open][data-checklist-disclosure]")]
+    .map((entry) => entry.dataset.checklistDisclosure)) : new Set();
   if (!state.selected) {
     detail.innerHTML = overview();
   } else if (state.selected.type === "node") {
@@ -967,6 +994,9 @@ function renderDetail() {
   } else if (state.selected.type === "requirement") {
     const requirement = recordById("requirements", state.selected.id);
     detail.innerHTML = requirement ? detailNav() + requirementForm(requirement) : overview();
+  }
+  for (const entry of detail.querySelectorAll("details[data-checklist-disclosure]")) {
+    entry.open = disclosures.has(entry.dataset.checklistDisclosure);
   }
   detail.parentElement.scrollTop = sameRecord ? scrollTop : 0;
   state.lastRendered = state.selected;
@@ -991,6 +1021,9 @@ function renderDetail() {
   });
   detail.querySelector("#record-form")?.addEventListener("submit", applyRecordForm);
   detail.querySelector("#remove-record")?.addEventListener("click", removeSelected);
+  detail.querySelectorAll("[data-subtask]").forEach((button) => {
+    button.addEventListener("click", () => openSubtask(button.dataset.parentCheckpoint, button.dataset.subtask));
+  });
   detail.querySelectorAll("[data-checkpoint]").forEach((checkbox) => {
     checkbox.addEventListener("change", () => {
       const milestone = recordById("milestones", checkbox.dataset.checkpoint);
@@ -1008,6 +1041,76 @@ function renderDetail() {
     });
   });
 }
+
+
+function focusSubtask(parentId, subtaskId) {
+  [...detail.querySelectorAll("[data-subtask]")].find((button) =>
+    button.dataset.parentCheckpoint === parentId && button.dataset.subtask === subtaskId
+  )?.focus({ preventScroll: true });
+}
+
+function updateSubtaskEvidenceFields() {
+  const completing = subtaskForm.elements.status.value === "complete";
+  const fields = document.querySelector("#subtask-evidence-fields");
+  fields.hidden = !completing;
+  fields.disabled = !completing;
+}
+
+function openSubtask(parentId, subtaskId) {
+  const milestone = recordById("milestones", parentId);
+  const item = milestone?.subItems?.find((child) => child.id === subtaskId);
+  if (!item || item.countsTowardProgress === false) return;
+  editingSubtask = { parentId, subtaskId };
+  subtaskForm.reset();
+  document.querySelector("#subtask-title").textContent = item.label;
+  document.querySelector("#subtask-description").textContent =
+    `Checklist item: ${milestone.name}. Changes stay in the draft until you use Save.`;
+  subtaskForm.elements.status.value = item.status;
+  subtaskForm.elements.verificationScope.value = item.manualEvidence?.verificationScope ?? "";
+  subtaskForm.elements.evidenceRefs.value = item.manualEvidence?.evidenceRefs?.join("\n") ?? "";
+  document.querySelector("#subtask-error").hidden = true;
+  updateSubtaskEvidenceFields();
+  subtaskDialog.showModal();
+  subtaskForm.elements.status.focus();
+}
+
+subtaskForm.elements.status.addEventListener("change", () => {
+  document.querySelector("#subtask-error").hidden = true;
+  updateSubtaskEvidenceFields();
+});
+subtaskForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!editingSubtask) return;
+  const { parentId, subtaskId } = editingSubtask;
+  const milestone = recordById("milestones", parentId);
+  const item = milestone?.subItems?.find((child) => child.id === subtaskId);
+  if (!item || item.countsTowardProgress === false) return;
+  const form = new FormData(subtaskForm);
+  const status = form.get("status");
+  try {
+    if (status !== item.status || status === "complete") {
+      Object.assign(item, editCheckpointSubItem(item, status, {
+        verificationScope: form.get("verificationScope"),
+        result: form.get("result"),
+        evidenceRefs: (form.get("evidenceRefs") ?? "").split(/\r?\n/),
+      }, today()));
+      milestone.lastMeaningfulUpdate = today();
+      state.data.project.lastMeaningfulUpdate = today();
+      markDirty("Subtask updated — Save to keep it");
+      renderAll();
+    }
+    subtaskDialog.close();
+  } catch (error) {
+    const message = document.querySelector("#subtask-error");
+    message.textContent = error.message;
+    message.hidden = false;
+  }
+});
+document.querySelector("#subtask-cancel").addEventListener("click", () => subtaskDialog.close());
+subtaskDialog.addEventListener("close", () => {
+  if (editingSubtask) focusSubtask(editingSubtask.parentId, editingSubtask.subtaskId);
+  editingSubtask = null;
+});
 
 function focusCheckpoint(id) {
   [...detail.querySelectorAll("[data-checkpoint]")].find((input) => input.dataset.checkpoint === id)?.focus({ preventScroll: true });
@@ -1237,7 +1340,7 @@ async function validateCurrent() {
 }
 
 async function saveTracker() {
-  if (checkpointDialog.open) return;
+  if (checkpointDialog.open || subtaskDialog.open) return;
   if (state.stale) {
     setSaveState("File changed on disk. Reload and reconcile before saving.", "error");
     return;

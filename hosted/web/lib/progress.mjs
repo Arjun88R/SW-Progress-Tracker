@@ -49,6 +49,33 @@ export function reopenCheckpoint(milestone, date) {
   };
 }
 
+
+// Old imported children may have a status without manual evidence. The editor
+// requires a fresh observation each time it records a completion.
+export function editCheckpointSubItem(item, status, details, date) {
+  if (item.countsTowardProgress === false) throw new Error("Informational rows cannot be marked complete.");
+  if (!["not started", "in progress", "complete", "blocked"].includes(status)) {
+    throw new Error("Choose a valid subtask status.");
+  }
+  if (status !== "complete") return { ...item, status };
+  const previous = item.manualEvidence;
+  const verificationScope = details.verificationScope?.trim();
+  const result = details.result?.trim();
+  const references = [...new Set((details.evidenceRefs ?? []).map((ref) => ref.trim()).filter(Boolean))];
+  if (!verificationScope || !result || !references.length) {
+    throw new Error("Add what was checked, the result, and an evidence reference before marking this subtask complete.");
+  }
+  return {
+    ...item, status,
+    manualEvidence: {
+      verificationScope,
+      result: previous ? `${result}\n\nPrevious record (${previous.lastMeaningfulUpdate}):\nScope: ${previous.verificationScope}\n${previous.result}` : result,
+      evidenceRefs: [...new Set([...(previous?.evidenceRefs ?? []), ...references])],
+      lastMeaningfulUpdate: date,
+    },
+  };
+}
+
 function countCheckpoints(data, ids) {
   const uniqueIds = [...new Set(ids)];
   const milestones = uniqueIds.map((id) => data.milestones.find((item) => item.id === id));
